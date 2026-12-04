@@ -192,9 +192,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.card_btn_stop).setOnClickListener { stopRecording() }
         findViewById<Button>(R.id.btn_view_recordings).setOnClickListener { switchTab("recordings") }
 
-        // Floating menu buttons
-        findViewById<Button>(R.id.floating_menu_pause_btn).setOnClickListener { togglePause() }
-        findViewById<Button>(R.id.floating_menu_stop_btn).setOnClickListener { stopRecording() }
+        // Floating menu listeners are set up in showFloatingMenu()
 
         // Audio source
         findViewById<Button>(R.id.audio_btn_mic).setOnClickListener { selectAudioMode("mic") }
