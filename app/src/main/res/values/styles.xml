@@ -4,13 +4,7 @@
     </style>
 
     <style name="Widget.CosmicRecord.Button" parent="Widget.AppCompat.Button">
-        <item name="android:textColor">@color/accent_black</item>
-        <item name="android:background">@color/surface</item>
-        <item name="android:cornerRadius">8dp</item>
-    </style>
-
-    <style name="View.CosmicRecord" parent="Widget.AppCompat.View">
-        <item name="android:background">@color/surface</item>
         <item name="android:textColor">@color/primary_text</item>
+        <item name="android:background">@color/surface</item>
     </style>
 </resources>
