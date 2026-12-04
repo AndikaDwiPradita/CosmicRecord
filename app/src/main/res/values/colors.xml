@@ -12,10 +12,4 @@
     <color name="accent_black">#000000</color>
     <color name="recording_red">#FF0000</color>
     <color name="transparent_black_95">#F2000000</color>
-
-    <!-- System colors -->
-    <color name="design_default_color_primary">#FFFFFF</color>
-    <color name="design_default_color_primary_variant">#A3A3A3</color>
-    <color name="design_default_color_secondary">#FFFFFF</color>
-    <color name="design_default_color_secondary_variant">#A3A3A3</color>
 </resources>
