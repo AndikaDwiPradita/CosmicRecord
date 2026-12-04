@@ -996,7 +996,7 @@ class MainActivity : AppCompatActivity() {
         if (permissions.isNotEmpty()) {
             ActivityCompat.requestPermissions(
                 this,
-                permissions.toArray(arrayOf()),
+                permissions.toTypedArray(),
                 REQ_PERMISSIONS
             )
         }

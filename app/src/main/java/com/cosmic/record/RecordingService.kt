@@ -44,7 +44,7 @@ class RecordingService : Service() {
             ).apply {
                 description = "Perekaman layar berjalan di latar belakang"
                 enableVibration(false)
-                sound = null
+                setSound(null, null)
             }
 
             val manager = getSystemService(NotificationManager::class.java)
