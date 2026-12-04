@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="padding_small">8dp</dimen>
+    <dimen name="padding_medium">16dp</dimen>
+    <dimen name="padding_large">24dp</dimen>
+    <dimen name="margin_small">4dp</dimen>
+    <dimen name="margin_medium">8dp</dimen>
+    <dimen name="margin_large">16dp</dimen>
+    <dimen name="text_size_timer">44sp</dimen>
+    <dimen name="text_size_title">15sp</dimen>
+    <dimen name="text_size_body">14sp</dimen>
+    <dimen name="text_size_caption">11sp</dimen>
+    <dimen name="corner_radius_card">24dp</dimen>
+    <dimen name="corner_radius_button">16dp</dimen>
+    <dimen name="stroke_width">1dp</dimen>
+    <dimen name="button_size_floating">56dp</dimen>
+    <dimen name="button_size_main">128dp</dimen>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UntranslatedAttribute">
+    <item
+        android:id="@+id/share"
+        android:checkable="true"
+        android:icon="@drawable/ic_share"
+        android:title="Bagikan"
+        tools:translationOf="true" />
+    <item
+        android:id="@+id/delete"
+        android:checkable="true"
+        android:icon="@drawable/ic_delete"
+        android:title="Hapus"
+        tools:translationOf="true" />
+</menu>

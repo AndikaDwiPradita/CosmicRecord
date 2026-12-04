@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cosmic Record</string>
+    <string name="recording_status_ready">Siap Merekam</string>
+    <string name="recording_status_paused">Jeda</string>
+    <string name="recording_status_stopped">Berhenti</string>
+    <string name="audio_source_caption">Mikrofon Aktif</string>
+    <string name="audio_source_caption_internal">Audio Internal Aktif</string>
+    <string name="audio_source_caption_mute">Suara Dibisukan</string>
+    <string name="summary_quality_fps">1080p • 60 FPS</string>
+    <string name="summary_countdown">Jeda 3d</string>
+    <string name="nav_tab_record">Rekam</string>
+    <string name="nav_tab_recordings">Rekaman</string>
+    <string name="nav_tab_settings">Pengaturan</string>
+    <string name="recordings_count_pill">0 Video</string>
+    <string name="storage_summary_text">0 Video • 0.0 MB tersimpan</string>
+    <string name="switch_auto_save">Simpan Otomatis ke Perangkat</string>
+    <string name="switch_auto_save_off">Simpan Otomatis ke Perangkat</string>
+    <string name="switch_anti_capture">Perlindungan Anti-Terekam</string>
+    <string name="switch_anti_capture_off">Perlindungan Anti-Terekam</string>
+    <string name="resolution_720p">720p</string>
+    <string name="resolution_1080p">1080p</string>
+    <string name="resolution_1440p">1440p</string>
+    <string name="fps_30">30 FPS</string>
+    <string name="fps_60">60 FPS</string>
+    <string name="orientation_otomatis">Otomatis</string>
+    <string name="orientation_potret">Potret</string>
+    <string name="orientation_lanskap">Lanskap</string>
+    <string name="countdown_tanpa">Tanpa</string>
+    <string name="countdown_3_detik">3 Detik</string>
+    <string name="countdown_5_detik">5 Detik</string>
+    <string name="idle_opacity_100">100%</string>
+    <string name="idle_opacity_75">75%</string>
+    <string name="idle_opacity_50">50%</string>
+    <string name="toast_recording_started">Mulai Rekam</string>
+    <string name="toast_recording_stopped">Berhenti Rekam</string>
+    <string name="toast_recording_paused">Rekam Dijeda</string>
+    <string name="toast_recording_resumed">Lanjutkan Rekam</string>
+    <string name="toast_recording_error">Error: {error}</string>
+</resources>

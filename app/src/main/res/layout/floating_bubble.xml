@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floating_bubble_wrapper"
+    android:layout_width="56dp"
+    android:layout_height="56dp"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:background="@drawable/bg_floating_bubble">
+
+    <View
+        android:id="@+id/bubble_rec_dot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:background="@drawable/bg_dot_white"
+        android:layout_marginBottom="2dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/bubble_timer_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="00:00"
+        android:textColor="@color/primary_text"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:fontFamily="monospace" />
+</LinearLayout>

@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LayarStudio — Perekam Layar Monochrome</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            pitch: '#000000',
+            surface: '#111111',
+            elevated: '#181818',
+            stroke: '#2B2B2B',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Skema Warna Monochrome Murni */
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #000000;
+      color: #FFFFFF;
+    }
+
+    /* Scrollbar Minimalis Monokrom */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #000000;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2B2B2B;
+      border-radius: 9999px;
+    }
+
+    /* Layer Overlay Terisolasi untuk Perlindungan Anti-Terekam */
+    #anti-capture-overlay-layer {
+      isolation: isolate;
+      contain: layout style;
+    }
+
+    #anti-capture-overlay-layer[data-exclude-capture="true"].tab-capture-masked {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    /* Animasi Snap-to-Edge & Opasitas Tombol Bulat */
+    .bubble-snap-anim {
+      transition:
+        left 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.22s ease,
+        transform 0.16s ease;
+    }
+
+    /* Animasi Pop Menu Aksi di Samping Tombol Bulat */
+    @keyframes menuPopIn {
+      0% {
+        opacity: 0;
+        transform: translateY(-50%) scale(0.9);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(-50%) scale(1);
+      }
+    }
+    .side-menu-pop {
+      animation: menuPopIn 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Kustomisasi Seek Bar Monokrom pada Pemutar Layar Penuh */
+    input[type="range"].mono-seekbar {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #2B2B2B;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].mono-seekbar::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      border: 2px solid #000000;
+      box-shadow: 0 0 0 1px #FFFFFF;
+      cursor: pointer;
+    }
+    input[type="range"].mono-seekbar::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      border: 2px solid #000000;
+      box-shadow: 0 0 0 1px #FFFFFF;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body class="bg-[#000000] text-[#FFFFFF] font-sans antialiased selection:bg-white selection:text-black min-h-screen flex justify-center">
+
+  <!-- ===================================================================== -->
+  <!-- SHELL PONSEL MOBILE-FIRST (MAKSIMAL 430PX DI DESKTOP, PENUH DI HP)    -->
+  <!-- ===================================================================== -->
+  <div id="mobile-shell" class="w-full max-w-[430px] min-h-screen bg-[#000000] sm:border-x sm:border-[#2B2B2B] flex flex-col relative overflow-x-hidden">
+
+    <!-- =================================================================== -->
+    <!-- 1. HEADER MONOCHROME RINGKAS                                        -->
+    <!-- =================================================================== -->
+    <header class="sticky top-0 z-30 bg-[#000000]/95 backdrop-blur-md border-b border-[#2B2B2B] px-4 h-14 flex items-center justify-between gap-2">
+      <!-- Identitas Aplikasi -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-[#FFFFFF] text-[#000000] flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="5" y="2" width="14" height="20" rx="3" />
+            <circle cx="12" cy="12" r="2.5" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-[15px] tracking-tight text-[#FFFFFF] leading-none truncate">LayarStudio</h1>
+          <span class="text-[10px] text-neutral-400 font-medium">Perekam Layar</span>
+        </div>
+      </div>
+
+      <!-- Lencana Anti-Terekam & Status Rekaman -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="header-shield-badge"
+          class="flex items-center gap-1 px-2 py-1 rounded-full bg-[#111111] border border-[#2B2B2B] text-[#FFFFFF] text-[10px] font-semibold transition">
+          <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span id="header-shield-text">Anti-Terekam Aktif</span>
+        </div>
+
+        <div id="header-status-pill" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#181818] border border-[#2B2B2B]">
+          <span id="header-status-dot" class="w-2 h-2 rounded-full bg-neutral-400"></span>
+          <span id="header-status-text" class="text-[10px] font-semibold text-[#FFFFFF]">Siap</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- 2. AREA KONTEN UTAMA (3 TAB NAVIGASI BAWAH)                         -->
+    <!-- =================================================================== -->
+    <main class="flex-1 px-4 pt-4 pb-24 overflow-y-auto">
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: REKAM                                                      -->
+      <!-- ================================================================= -->
+      <section id="tab-view-record" class="space-y-3.5">
+
+        <!-- Kartu Utama Status & Timer Digital Besar -->
+        <div class="relative rounded-3xl bg-[#111111] border border-[#2B2B2B] p-5 flex flex-col items-center text-center overflow-hidden">
+
+          <!-- Ringkasan Konfigurasi Aktif -->
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#181818] border border-[#2B2B2B] text-[11px] text-neutral-300 mb-4">
+            <span id="summary-quality-fps" class="font-semibold text-[#FFFFFF]">1080p • 60 FPS</span>
+            <span class="text-neutral-600">•</span>
+            <span id="summary-countdown" class="text-neutral-300 font-medium">Jeda 3d</span>
+          </div>
+
+          <!-- Status Rekaman & Timer Tabular-Nums 00:00:00 -->
+          <div class="mb-6">
+            <div class="inline-flex items-center gap-2 mb-2">
+              <span id="card-status-dot" class="w-2.5 h-2.5 rounded-full bg-neutral-500"></span>
+              <span id="card-status-label" class="text-xs font-bold uppercase tracking-widest text-neutral-400">
+                Siap Merekam
+              </span>
+            </div>
+
+            <div id="main-timer-display" class="font-mono text-[44px] leading-none font-bold tracking-tight text-[#FFFFFF] tabular-nums">
+              00:00:00
+            </div>
+
+            <p id="card-helper-text" class="text-xs text-neutral-400 mt-2.5 max-w-[270px] leading-relaxed mx-auto">
+              Ketuk tombol putih di bawah untuk mulai merekam layar perangkat Anda
+            </p>
+          </div>
+
+          <!-- Area Tombol Aksi Saat Siap (Idle) -->
+          <div id="idle-action-area" class="w-full flex flex-col items-center gap-3">
+            <!-- Tombol Utama Putih Kontras "Mulai Rekam" -->
+            <button type="button" id="btn-start-record" onclick="startRecordingFlow()"
+              class="w-32 h-32 rounded-full bg-[#FFFFFF] hover:bg-neutral-200 text-[#000000] p-1.5 shadow-[0_0_0_6px_#181818,0_0_0_7px_#2B2B2B] active:scale-95 transition flex items-center justify-center"
+              aria-label="Mulai Rekam">
+              <span class="w-full h-full rounded-full border-2 border-[#000000]/15 flex flex-col items-center justify-center gap-1.5">
+                <span class="w-5 h-5 rounded-full bg-[#000000]"></span>
+                <span class="text-xs font-extrabold tracking-tight text-[#000000]">Mulai Rekam</span>
+              </span>
+            </button>
+
+            <!-- Tombol Sekunder "Uji Tombol Bulat" -->
+            <button type="button" id="btn-test-floating" onclick="toggleTestFloatingButton()"
+              class="mt-1.5 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-xs font-semibold text-[#FFFFFF] active:scale-95 transition">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#FFFFFF]"></span>
+              <span>Uji Tombol Bulat</span>
+            </button>
+          </div>
+
+          <!-- Area Tombol Kontrol Saat Merekam / Dijeda -->
+          <div id="active-record-controls" class="hidden w-full grid grid-cols-2 gap-2.5 pt-1">
+            <button type="button" id="card-btn-pause" onclick="togglePauseRecording()"
+              class="py-3.5 px-4 rounded-2xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-[#FFFFFF] font-semibold text-sm flex items-center justify-center gap-2 active:scale-95 transition">
+              <svg id="card-icon-pause" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+              <svg id="card-icon-resume" class="hidden w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+              <span id="card-label-pause">Jeda</span>
+            </button>
+
+            <button type="button" id="card-btn-stop" onclick="stopRecording()"
+              class="py-3.5 px-4 rounded-2xl bg-[#FFFFFF] hover:bg-neutral-200 text-[#000000] font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition">
+              <span class="w-3.5 h-3.5 rounded-[3px] bg-[#000000] shrink-0"></span>
+              <span>Berhenti</span>
+            </button>
+          </div>
+
+          <!-- Overlay Hitung Mundur Monokrom -->
+          <div id="countdown-overlay" class="hidden absolute inset-0 z-20 bg-[#000000]/95 backdrop-blur-sm flex flex-col items-center justify-center">
+            <div class="w-24 h-24 rounded-full bg-[#111111] border-2 border-[#FFFFFF] flex items-center justify-center">
+              <span id="countdown-number" class="font-mono text-4xl font-bold text-[#FFFFFF]">3</span>
+            </div>
+            <p class="mt-3 text-xs font-semibold text-neutral-300">Menghitung mundur...</p>
+          </div>
+        </div>
+
+        <!-- Pemilih Sumber Audio (Mikrofon, Audio Internal, Bisukan) -->
+        <div class="rounded-2xl bg-[#111111] border border-[#2B2B2B] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-xs font-bold text-[#FFFFFF]">Sumber Audio</span>
+            <span id="audio-source-caption" class="text-[11px] font-medium text-neutral-300">Mikrofon Aktif</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <!-- Mikrofon -->
+            <button type="button" onclick="selectAudioMode('mic')" data-audio="mic"
+              class="audio-mode-btn flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-[#FFFFFF] border border-[#FFFFFF] text-[#000000] font-bold text-[11px] active:scale-95 transition">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" x2="12" y1="19" y2="22" />
+              </svg>
+              <span>Mikrofon</span>
+            </button>
+
+            <!-- Audio Internal -->
+            <button type="button" onclick="selectAudioMode('internal')" data-audio="internal"
+              class="audio-mode-btn flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 hover:text-[#FFFFFF] font-medium text-[11px] active:scale-95 transition">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              <span>Audio Internal</span>
+            </button>
+
+            <!-- Bisukan -->
+            <button type="button" onclick="selectAudioMode('mute')" data-audio="mute"
+              class="audio-mode-btn flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 hover:text-[#FFFFFF] font-medium text-[11px] active:scale-95 transition">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" x2="17" y1="9" y2="15" />
+                <line x1="17" x2="23" y1="9" y2="15" />
+              </svg>
+              <span>Bisukan</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Ringkasan Penyimpanan Perangkat (IndexedDB & Unduhan Otomatis) -->
+        <div class="rounded-2xl bg-[#111111] border border-[#2B2B2B] px-3.5 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl bg-[#181818] border border-[#2B2B2B] flex items-center justify-center text-[#FFFFFF] shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" x2="12" y1="15" y2="3" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-[#FFFFFF] truncate">Penyimpanan Perangkat</div>
+              <p id="storage-summary-text" class="text-[11px] text-neutral-400 truncate">0 Video • 0.0 MB tersimpan</p>
+            </div>
+          </div>
+          <button type="button" onclick="switchTab('recordings')"
+            class="px-2.5 py-1.5 rounded-xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-[11px] font-semibold text-[#FFFFFF] shrink-0 transition">
+            Lihat
+          </button>
+        </div>
+
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: REKAMAN (TERSIMPAN PERSISTEN DI INDEXEDDB)                 -->
+      <!-- ================================================================= -->
+      <section id="tab-view-recordings" class="hidden space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-[#FFFFFF]">Rekaman Tersimpan</h2>
+            <p class="text-xs text-neutral-400">Tersimpan persisten di penyimpanan lokal perangkat</p>
+          </div>
+          <span id="recordings-count-pill" class="px-2.5 py-1 rounded-full bg-[#181818] border border-[#2B2B2B] text-xs font-bold text-[#FFFFFF]">
+            0 Video
+          </span>
+        </div>
+
+        <div id="recordings-list" class="space-y-3">
+          <!-- Dirender secara dinamis dari IndexedDB -->
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: PENGATURAN                                                 -->
+      <!-- ================================================================= -->
+      <section id="tab-view-settings" class="hidden space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-[#FFFFFF]">Pengaturan</h2>
+          <p class="text-xs text-neutral-400">Penyimpanan perangkat, kualitas video &amp; tombol mengambang</p>
+        </div>
+
+        <!-- Kelompok 1: Penyimpanan & Perlindungan -->
+        <div class="rounded-2xl bg-[#111111] border border-[#2B2B2B] p-4 space-y-4">
+          <div class="text-xs font-bold uppercase tracking-wider text-neutral-300">
+            Penyimpanan &amp; Privasi
+          </div>
+
+          <!-- Sakelar: Simpan Otomatis ke Perangkat -->
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-[#FFFFFF]">Simpan Otomatis ke Perangkat</div>
+              <div class="text-[11px] text-neutral-400 mt-0.5">Langsung unduh berkas video ke folder Unduhan saat selesai</div>
+            </div>
+            <button type="button" id="switch-auto-save" onclick="toggleAutoSave()" role="switch" aria-checked="true"
+              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-[#2B2B2B] bg-[#FFFFFF] transition-colors">
+              <span id="knob-auto-save" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[#000000] transition translate-x-5"></span>
+            </button>
+          </div>
+
+          <!-- Sakelar: Perlindungan Anti-Terekam -->
+          <div class="pt-3.5 border-t border-[#2B2B2B] flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-[#FFFFFF]">Perlindungan Anti-Terekam</div>
+              <div class="text-[11px] text-neutral-400 mt-0.5">Isolasi tombol bulat mengambang agar tidak ikut terekam</div>
+            </div>
+            <button type="button" id="switch-anti-capture" onclick="toggleAntiCapture()" role="switch" aria-checked="true"
+              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-[#2B2B2B] bg-[#FFFFFF] transition-colors">
+              <span id="knob-anti-capture" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[#000000] transition translate-x-5"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Kelompok 2: Kualitas Video -->
+        <div class="rounded-2xl bg-[#111111] border border-[#2B2B2B] p-4 space-y-4">
+          <div class="text-xs font-bold uppercase tracking-wider text-neutral-300">
+            Kualitas Video
+          </div>
+
+          <!-- Resolusi (720p, 1080p, 1440p) -->
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-[#FFFFFF]">Resolusi</label>
+            <div class="grid grid-cols-3 gap-2 bg-[#181818] p-1 rounded-xl border border-[#2B2B2B]">
+              <button type="button" onclick="setVideoSetting('resolution', '720p')" data-res="720p"
+                class="res-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition">
+                720p
+              </button>
+              <button type="button" onclick="setVideoSetting('resolution', '1080p')" data-res="1080p"
+                class="res-btn py-2 rounded-lg text-xs font-bold bg-[#FFFFFF] text-[#000000] transition">
+                1080p
+              </button>
+              <button type="button" onclick="setVideoSetting('resolution', '1440p')" data-res="1440p"
+                class="res-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition">
+                1440p
+              </button>
+            </div>
+          </div>
+
+          <!-- FPS (30 FPS, 60 FPS) -->
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-[#FFFFFF]">Frame Rate (FPS)</label>
+            <div class="grid grid-cols-2 gap-2 bg-[#181818] p-1 rounded-xl border border-[#2B2B2B]">
+              <button type="button" onclick="setVideoSetting('fps', 30)" data-fps="30"
+                class="fps-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition">
+                30 FPS
+              </button>
+              <button type="button" onclick="setVideoSetting('fps', 60)" data-fps="60"
+                class="fps-btn py-2 rounded-lg text-xs font-bold bg-[#FFFFFF] text-[#000000] transition">
+                60 FPS
+              </button>
+            </div>
+          </div>
+
+          <!-- Orientasi (Otomatis, Potret, Lanskap) -->
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-[#FFFFFF]">Orientasi</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="setVideoSetting('orientation', 'Otomatis')" data-orient="Otomatis"
+                class="orient-btn py-2 px-2 rounded-xl bg-[#FFFFFF] border border-[#FFFFFF] text-[#000000] text-xs font-bold transition">
+                Otomatis
+              </button>
+              <button type="button" onclick="setVideoSetting('orientation', 'Potret')" data-orient="Potret"
+                class="orient-btn py-2 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 text-xs font-medium transition">
+                Potret
+              </button>
+              <button type="button" onclick="setVideoSetting('orientation', 'Lanskap')" data-orient="Lanskap"
+                class="orient-btn py-2 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 text-xs font-medium transition">
+                Lanskap
+              </button>
+            </div>
+          </div>
+
+          <!-- Hitung Mundur (Tanpa, 3 Detik, 5 Detik) -->
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-[#FFFFFF]">Hitung Mundur</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="setVideoSetting('countdown', 0)" data-cd="0"
+                class="cd-btn py-2 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 text-xs font-medium transition">
+                Tanpa
+              </button>
+              <button type="button" onclick="setVideoSetting('countdown', 3)" data-cd="3"
+                class="cd-btn py-2 px-2 rounded-xl bg-[#FFFFFF] border border-[#FFFFFF] text-[#000000] text-xs font-bold transition">
+                3 Detik
+              </button>
+              <button type="button" onclick="setVideoSetting('countdown', 5)" data-cd="5"
+                class="cd-btn py-2 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 text-xs font-medium transition">
+                5 Detik
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kelompok 3: Tombol Bulat Mengambang -->
+        <div class="rounded-2xl bg-[#111111] border border-[#2B2B2B] p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-300">Opasitas Tombol Mengambang</span>
+            <span id="idle-opacity-label" class="text-xs font-mono font-bold text-[#FFFFFF]">100%</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 bg-[#181818] p-1 rounded-xl border border-[#2B2B2B]">
+            <button type="button" onclick="setIdleOpacity(1)" data-op="1"
+              class="op-btn py-2 rounded-lg text-xs font-bold bg-[#FFFFFF] text-[#000000] transition">
+              100%
+            </button>
+            <button type="button" onclick="setIdleOpacity(0.75)" data-op="0.75"
+              class="op-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition">
+              75%
+            </button>
+            <button type="button" onclick="setIdleOpacity(0.5)" data-op="0.5"
+              class="op-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition">
+              50%
+            </button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- 3. TOMBOL BULAT MENGAMBANG (56x56 PX) & MENU SAMPING (TANPA PIP)    -->
+    <!-- =================================================================== -->
+    <div id="anti-capture-overlay-layer" data-exclude-capture="true" class="pointer-events-none fixed inset-0 z-40">
+      <div id="floating-bubble-wrapper"
+        class="hidden pointer-events-auto fixed select-none touch-none"
+        style="left: 16px; top: 185px;">
+
+        <!-- Lingkaran Mengambang 56x56 px Monokrom -->
+        <button type="button" id="circular-floating-btn"
+          aria-label="Tombol Bulat Perekam Layar"
+          class="w-14 h-14 rounded-full bg-[#111111] border-2 border-[#FFFFFF] shadow-[0_8px_24px_rgba(0,0,0,0.9)] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing active:scale-95 transition-transform">
+
+          <!-- Titik Indikator Putih Berkedip (Saat Merekam) -->
+          <span id="bubble-rec-dot" class="relative flex h-2 w-2 mb-1">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FFFFFF] opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#FFFFFF]"></span>
+          </span>
+
+          <!-- Ikon Jeda Putih (Saat Dijeda) -->
+          <svg id="bubble-paused-icon" class="hidden w-3.5 h-3.5 text-[#FFFFFF] mb-0.5" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+
+          <!-- Penghitung Waktu di Dalam Lingkaran -->
+          <span id="bubble-timer-text" class="font-mono text-[11px] font-bold text-[#FFFFFF] leading-none tracking-tight tabular-nums">
+            00:00
+          </span>
+        </button>
+
+        <!-- Menu Melayang di Samping Lingkaran (Otomatis Kiri/Kanan) -->
+        <div id="floating-side-menu"
+          class="hidden side-menu-pop absolute top-1/2 left-[64px] flex items-center gap-1.5 p-1.5 rounded-2xl bg-[#111111] border border-[#2B2B2B] shadow-[0_12px_32px_rgba(0,0,0,0.95)] whitespace-nowrap">
+
+          <!-- Tombol Jeda / Lanjutkan -->
+          <button type="button" id="floating-menu-pause-btn" onclick="togglePauseRecording()"
+            class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-[#FFFFFF] text-xs font-bold active:scale-95 transition">
+            <svg id="fmenu-icon-pause" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+            <svg id="fmenu-icon-play" class="hidden w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <span id="fmenu-label-pause">Jeda</span>
+          </button>
+
+          <!-- Tombol Berhenti (Putih Kontras) -->
+          <button type="button" id="floating-menu-stop-btn" onclick="stopRecording()"
+            class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#FFFFFF] hover:bg-neutral-200 text-[#000000] text-xs font-extrabold active:scale-95 transition">
+            <span class="w-3 h-3 rounded-[2px] bg-[#000000] shrink-0"></span>
+            <span>Berhenti</span>
+          </button>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 4. BOTTOM NAVIGATION BAR (3 TAB MONOCHROME)                         -->
+    <!-- =================================================================== -->
+    <nav aria-label="Navigasi Utama" class="fixed bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none">
+      <div class="w-full max-w-[430px] bg-[#000000]/95 backdrop-blur-md border-t border-[#2B2B2B] px-3 py-1.5 grid grid-cols-3 gap-1.5 pointer-events-auto">
+
+        <!-- Tab 1: Rekam -->
+        <button type="button" id="nav-tab-record" onclick="switchTab('record')"
+          class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-[#FFFFFF] text-[#000000] transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+          </svg>
+          <span class="text-[11px] font-bold">Rekam</span>
+        </button>
+
+        <!-- Tab 2: Rekaman (dengan Badge Jumlah Video) -->
+        <button type="button" id="nav-tab-recordings" onclick="switchTab('recordings')"
+          class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-neutral-400 hover:text-[#FFFFFF] transition">
+          <div class="relative">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="2" y="4" width="20" height="16" rx="3" />
+              <polygon points="10 9 15 12 10 15 10 9" fill="currentColor" />
+            </svg>
+            <span id="nav-recordings-badge"
+              class="hidden absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#FFFFFF] text-[10px] font-extrabold text-[#000000] flex items-center justify-center">
+              0
+            </span>
+          </div>
+          <span class="text-[11px] font-medium">Rekaman</span>
+        </button>
+
+        <!-- Tab 3: Pengaturan -->
+        <button type="button" id="nav-tab-settings" onclick="switchTab('settings')"
+          class="flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-neutral-400 hover:text-[#FFFFFF] transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span class="text-[11px] font-medium">Pengaturan</span>
+        </button>
+
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 5. PEMUTAR VIDEO MODE PENUH (FULLSCREEN VIDEO PLAYER MONOCHROME)      -->
+  <!-- ===================================================================== -->
+  <div id="fullscreen-player-overlay" class="hidden fixed inset-0 z-50 bg-[#000000] flex flex-col justify-between select-none">
+
+    <!-- Bilah Atas Pemutar: Judul, Tombol Layar Penuh Sistem & Tombol Tutup -->
+    <div class="bg-[#000000]/90 backdrop-blur-md border-b border-[#2B2B2B] px-4 py-3 flex items-center justify-between gap-2 z-10">
+      <div class="min-w-0 flex-1">
+        <h3 id="fs-video-title" class="text-sm font-bold text-[#FFFFFF] truncate">Rekaman Layar</h3>
+        <p id="fs-video-meta" class="text-[11px] text-neutral-400 truncate">1080p • 60 FPS</p>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- Tombol Layar Penuh Sistem (Fullscreen API) -->
+        <button type="button" id="fs-system-btn" onclick="toggleSystemFullscreen()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-xs font-semibold text-[#FFFFFF] active:scale-95 transition">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9" />
+            <polyline points="9 21 3 21 3 15" />
+            <line x1="21" y1="3" x2="14" y2="10" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+          <span id="fs-system-label">Layar Penuh Sistem</span>
+        </button>
+
+        <!-- Tombol Tutup Pemutar -->
+        <button type="button" onclick="closeFullscreenPlayer()" aria-label="Tutup Pemutar"
+          class="p-2 rounded-xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-[#FFFFFF] active:scale-95 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Area Tengah Video (Ketuk untuk Putar/Jeda) -->
+    <div onclick="togglePlayerPlayPause()" class="relative flex-1 bg-[#000000] flex items-center justify-center overflow-hidden cursor-pointer">
+      <video id="fs-video-element" playsinline class="w-full h-full max-h-full object-contain"></video>
+
+      <!-- Ikon Overlay Tengah Saat Dijeda -->
+      <div id="fs-center-play-badge" class="hidden pointer-events-none absolute w-16 h-16 rounded-full bg-[#FFFFFF]/95 text-[#000000] flex items-center justify-center shadow-2xl">
+        <svg class="w-7 h-7 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="6 4 20 12 6 20 6 4" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- Bilah Kontrol Bawah Pemutar Kustom Monokrom -->
+    <div class="bg-[#111111] border-t border-[#2B2B2B] px-4 pt-3 pb-5 space-y-3 z-10">
+
+      <!-- Bilah Geser Waktu (Seek Bar) & Waktu Berjalan/Total -->
+      <div class="space-y-1.5">
+        <input type="range" id="fs-seekbar" class="mono-seekbar" min="0" max="100" step="0.1" value="0" />
+        <div class="flex items-center justify-between font-mono text-[11px] text-neutral-300 tabular-nums">
+          <span id="fs-current-time">00:00</span>
+          <span id="fs-total-time">00:00</span>
+        </div>
+      </div>
+
+      <!-- Baris Tombol Kontrol: Putar/Jeda, Kecepatan, Bisukan, Simpan ke Perangkat -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <!-- Putar / Jeda -->
+          <button type="button" id="fs-playpause-btn" onclick="togglePlayerPlayPause()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFFFFF] hover:bg-neutral-200 text-[#000000] text-xs font-extrabold active:scale-95 transition">
+            <svg id="fs-icon-play" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <svg id="fs-icon-pause" class="hidden w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="6" y="4" width="4" height="16" rx="1" />
+              <rect x="14" y="4" width="4" height="16" rx="1" />
+            </svg>
+            <span id="fs-playpause-label">Putar</span>
+          </button>
+
+          <!-- Kecepatan Putar (1x, 1.5x, 2x) -->
+          <button type="button" id="fs-speed-btn" onclick="cyclePlaybackSpeed()"
+            class="px-3 py-2.5 rounded-xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] font-mono text-xs font-bold text-[#FFFFFF] active:scale-95 transition"
+            title="Ubah Kecepatan Putar">
+            1x
+          </button>
+
+          <!-- Bisukan Suara -->
+          <button type="button" id="fs-mute-btn" onclick="togglePlayerMute()"
+            class="p-2.5 rounded-xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-[#FFFFFF] active:scale-95 transition"
+            title="Bisukan / Suarakan">
+            <svg id="fs-icon-unmuted" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            </svg>
+            <svg id="fs-icon-muted" class="hidden w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" x2="17" y1="9" y2="15" />
+              <line x1="17" x2="23" y1="9" y2="15" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Simpan ke Perangkat dari Pemutar -->
+        <button type="button" id="fs-download-btn"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FFFFFF] hover:bg-neutral-200 text-[#000000] text-xs font-extrabold active:scale-95 transition shrink-0">
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" x2="12" y1="15" y2="3" />
+          </svg>
+          <span>Simpan</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Container Notifikasi Toast Monokrom -->
+  <div id="toast-container" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-full max-w-[400px] pointer-events-none px-4"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA UTAMA LAYARSTUDIO (INDEXEDDB, RECORDER, FULLSCREEN PLAYER)     -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. MODUL PENYIMPANAN PERSISTEN PERANGKAT (INDEXEDDB)
+    // -----------------------------------------------------------------------
+    const LayarDB = {
+      dbName: 'LayarStudioDB',
+      storeName: 'recordings',
+      version: 1,
+      db: null,
+
+      async init() {
+        return new Promise((resolve, reject) => {
+          const request = indexedDB.open(this.dbName, this.version);
+
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName, { keyPath: 'id' });
+            }
+          };
+
+          request.onsuccess = (event) => {
+            this.db = event.target.result;
+            resolve(this.db);
+          };
+
+          request.onerror = () => reject(request.error);
+        });
+      },
+
+      async save(record) {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+          const tx = this.db.transaction(this.storeName, 'readwrite');
+          const store = tx.objectStore(this.storeName);
+          const req = store.put(record);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async getAll() {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+          const tx = this.db.transaction(this.storeName, 'readonly');
+          const store = tx.objectStore(this.storeName);
+          const req = store.getAll();
+          req.onsuccess = () => {
+            const items = req.result || [];
+            // Urutkan terbaru di atas berdasarkan timestamp
+            items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            resolve(items);
+          };
+          req.onerror = () => reject(req.error);
+        });
+      },
+
+      async remove(id) {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+          const tx = this.db.transaction(this.storeName, 'readwrite');
+          const store = tx.objectStore(this.storeName);
+          const req = store.delete(id);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => reject(req.error);
+        });
+      }
+    };
+
+    // -----------------------------------------------------------------------
+    // 2. STATE UTAMA APLIKASI
+    // -----------------------------------------------------------------------
+    const state = {
+      activeTab: 'record',          // 'record' | 'recordings' | 'settings'
+      recordingStatus: 'idle',      // 'idle' | 'countdown' | 'recording' | 'paused'
+      isTestMode: false,
+
+      // Perhitungan durasi presisi (tahan jeda/lanjutkan)
+      activeElapsedMs: 0,
+      lastResumedAt: 0,
+      timerInterval: null,
+
+      // Audio & MediaRecorder
+      audioMode: 'mic',             // 'mic' | 'internal' | 'mute'
+      captureMode: 'display',       // 'display' | 'canvas-fallback'
+      screenStream: null,
+      micStream: null,
+      combinedStream: null,
+      mediaRecorder: null,
+      recordedChunks: [],
+      selectedMimeType: 'video/webm',
+
+      // Offscreen Canvas Fallback
+      fallbackCanvas: null,
+      fallbackCtx: null,
+      fallbackInterval: null,
+
+      // Tombol Bulat Mengambang (56x56 px)
+      floatingVisible: false,
+      floatingMenuOpen: false,
+      floatingSide: 'left',
+      idleOpacity: 1,
+      idleOpacityTimeout: null,
+
+      // Pengaturan Pengguna
+      autoSaveToDevice: true,
+      antiCaptureEnabled: true,
+      resolution: '1080p',
+      fps: 60,
+      orientation: 'Otomatis',
+      countdown: 3,
+
+      // Daftar Rekaman dari IndexedDB
+      recordings: [],
+      pendingDeleteId: null,
+
+      // Pemutar Video Layar Penuh
+      activePlayerId: null,
+      playbackSpeeds: [1, 1.5, 2],
+      speedIndex: 0
+    };
+
+    // -----------------------------------------------------------------------
+    // 3. INISIALISASI HALAMAN
+    // -----------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', async () => {
+      initCircularFloatingDragAndTap();
+      initFullscreenPlayerEvents();
+      updateSettingsSummary();
+
+      try {
+        await LayarDB.init();
+        await loadRecordingsFromDB();
+      } catch (err) {
+        showToast('Penyimpanan lokal siap digunakan.');
+      }
+
+      // Tutup menu samping tombol bulat saat mengetuk area luar
+      document.addEventListener('pointerdown', (e) => {
+        if (!state.floatingMenuOpen) return;
+        const wrapper = document.getElementById('floating-bubble-wrapper');
+        if (wrapper && !wrapper.contains(e.target)) {
+          closeFloatingSideMenu();
+        }
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.floatingVisible) {
+        snapCircularBubbleToEdge(false);
+      }
+    });
+
+    async function loadRecordingsFromDB() {
+      // Cabut ObjectURL lama sebelum memuat ulang
+      state.recordings.forEach(item => {
+        if (item.blobUrl) URL.revokeObjectURL(item.blobUrl);
+      });
+
+      const items = await LayarDB.getAll();
+      state.recordings = items.map(item => ({
+        ...item,
+        blobUrl: item.blob ? URL.createObjectURL(item.blob) : ''
+      }));
+
+      renderRecordingsList();
+      updateStorageSummary();
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. NAVIGASI 3 TAB BAWAH (REKAM / REKAMAN / PENGATURAN)
+    // -----------------------------------------------------------------------
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const tabs = ['record', 'recordings', 'settings'];
+
+      tabs.forEach(t => {
+        const viewEl = document.getElementById(`tab-view-${t}`);
+        const navBtn = document.getElementById(`nav-tab-${t}`);
+        const labelEl = navBtn.querySelector('span:last-child');
+        const badgeEl = document.getElementById('nav-recordings-badge');
+
+        if (t === tabName) {
+          viewEl.classList.remove('hidden');
+          navBtn.className = 'flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl bg-[#FFFFFF] text-[#000000] transition';
+          labelEl.classList.remove('font-medium');
+          labelEl.classList.add('font-bold');
+          if (t === 'recordings' && badgeEl) {
+            badgeEl.className = `${state.recordings.length === 0 ? 'hidden ' : ''}absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#000000] text-[10px] font-extrabold text-[#FFFFFF] flex items-center justify-center`;
+          }
+        } else {
+          viewEl.classList.add('hidden');
+          navBtn.className = 'flex flex-col items-center justify-center gap-1 py-1.5 rounded-xl text-neutral-400 hover:text-[#FFFFFF] transition';
+          labelEl.classList.remove('font-bold');
+          labelEl.classList.add('font-medium');
+          if (t === 'recordings' && badgeEl) {
+            badgeEl.className = `${state.recordings.length === 0 ? 'hidden ' : ''}absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#FFFFFF] text-[10px] font-extrabold text-[#000000] flex items-center justify-center`;
+          }
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. NOTIFIKASI TOAST MONOCHROME
+    // -----------------------------------------------------------------------
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      toast.className = 'pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-[#181818] border border-[#2B2B2B] text-[#FFFFFF] shadow-2xl text-xs font-medium transition-all duration-200 translate-y-2 opacity-0';
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full bg-[#FFFFFF] shrink-0"></span>
+        <span class="flex-1 leading-snug">${message}</span>
+      `;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 220);
+      }, 2700);
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. PEMILIH SUMBER AUDIO & PENGATURAN
+    // -----------------------------------------------------------------------
+    function selectAudioMode(mode) {
+      state.audioMode = mode;
+      const caption = document.getElementById('audio-source-caption');
+      const labels = {
+        mic: 'Mikrofon Aktif',
+        internal: 'Audio Internal Aktif',
+        mute: 'Suara Dibisukan'
+      };
+      caption.textContent = labels[mode];
+
+      document.querySelectorAll('.audio-mode-btn').forEach(btn => {
+        const selected = btn.dataset.audio === mode;
+        btn.className = selected
+          ? 'audio-mode-btn flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-[#FFFFFF] border border-[#FFFFFF] text-[#000000] font-bold text-[11px] active:scale-95 transition'
+          : 'audio-mode-btn flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 hover:text-[#FFFFFF] font-medium text-[11px] active:scale-95 transition';
+      });
+    }
+
+    function setVideoSetting(key, value) {
+      state[key] = value;
+      updateSettingsSummary();
+
+      if (key === 'resolution') {
+        document.querySelectorAll('.res-btn').forEach(btn => {
+          const active = btn.dataset.res === value;
+          btn.className = active
+            ? 'res-btn py-2 rounded-lg text-xs font-bold bg-[#FFFFFF] text-[#000000] transition'
+            : 'res-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition';
+        });
+      } else if (key === 'fps') {
+        document.querySelectorAll('.fps-btn').forEach(btn => {
+          const active = Number(btn.dataset.fps) === value;
+          btn.className = active
+            ? 'fps-btn py-2 rounded-lg text-xs font-bold bg-[#FFFFFF] text-[#000000] transition'
+            : 'fps-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition';
+        });
+      } else if (key === 'orientation') {
+        document.querySelectorAll('.orient-btn').forEach(btn => {
+          const active = btn.dataset.orient === value;
+          btn.className = active
+            ? 'orient-btn py-2 px-2 rounded-xl bg-[#FFFFFF] border border-[#FFFFFF] text-[#000000] text-xs font-bold transition'
+            : 'orient-btn py-2 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 text-xs font-medium transition';
+        });
+      } else if (key === 'countdown') {
+        document.querySelectorAll('.cd-btn').forEach(btn => {
+          const active = Number(btn.dataset.cd) === value;
+          btn.className = active
+            ? 'cd-btn py-2 px-2 rounded-xl bg-[#FFFFFF] border border-[#FFFFFF] text-[#000000] text-xs font-bold transition'
+            : 'cd-btn py-2 px-2 rounded-xl bg-[#181818] border border-[#2B2B2B] text-neutral-300 text-xs font-medium transition';
+        });
+      }
+    }
+
+    function updateSettingsSummary() {
+      document.getElementById('summary-quality-fps').textContent = `${state.resolution} • ${state.fps} FPS`;
+      document.getElementById('summary-countdown').textContent = state.countdown === 0 ? 'Tanpa Jeda' : `Jeda ${state.countdown}d`;
+    }
+
+    function setIdleOpacity(opacityValue) {
+      state.idleOpacity = opacityValue;
+      document.getElementById('idle-opacity-label').textContent = `${Math.round(opacityValue * 100)}%`;
+
+      document.querySelectorAll('.op-btn').forEach(btn => {
+        const active = Number(btn.dataset.op) === opacityValue;
+        btn.className = active
+          ? 'op-btn py-2 rounded-lg text-xs font-bold bg-[#FFFFFF] text-[#000000] transition'
+          : 'op-btn py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-[#FFFFFF] transition';
+      });
+
+      if (state.floatingVisible && !state.floatingMenuOpen) {
+        scheduleFloatingIdleOpacity();
+      }
+    }
+
+    function toggleAutoSave() {
+      state.autoSaveToDevice = !state.autoSaveToDevice;
+      const btn = document.getElementById('switch-auto-save');
+      const knob = document.getElementById('knob-auto-save');
+
+      btn.setAttribute('aria-checked', state.autoSaveToDevice);
+      btn.classList.toggle('bg-[#FFFFFF]', state.autoSaveToDevice);
+      btn.classList.toggle('bg-[#181818]', !state.autoSaveToDevice);
+      knob.classList.toggle('translate-x-5', state.autoSaveToDevice);
+      knob.classList.toggle('translate-x-0', !state.autoSaveToDevice);
+      knob.classList.toggle('bg-[#000000]', state.autoSaveToDevice);
+      knob.classList.toggle('bg-[#FFFFFF]', !state.autoSaveToDevice);
+    }
+
+    function toggleAntiCapture() {
+      state.antiCaptureEnabled = !state.antiCaptureEnabled;
+      const btn = document.getElementById('switch-anti-capture');
+      const knob = document.getElementById('knob-anti-capture');
+      const overlayLayer = document.getElementById('anti-capture-overlay-layer');
+      const shieldText = document.getElementById('header-shield-text');
+
+      btn.setAttribute('aria-checked', state.antiCaptureEnabled);
+      btn.classList.toggle('bg-[#FFFFFF]', state.antiCaptureEnabled);
+      btn.classList.toggle('bg-[#181818]', !state.antiCaptureEnabled);
+      knob.classList.toggle('translate-x-5', state.antiCaptureEnabled);
+      knob.classList.toggle('translate-x-0', !state.antiCaptureEnabled);
+      knob.classList.toggle('bg-[#000000]', state.antiCaptureEnabled);
+      knob.classList.toggle('bg-[#FFFFFF]', !state.antiCaptureEnabled);
+
+      overlayLayer.setAttribute('data-exclude-capture', state.antiCaptureEnabled ? 'true' : 'false');
+      if (!state.antiCaptureEnabled) {
+        overlayLayer.classList.remove('tab-capture-masked');
+      }
+      shieldText.textContent = state.antiCaptureEnabled ? 'Anti-Terekam Aktif' : 'Anti-Terekam Nonaktif';
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. TOMBOL BULAT MENGAMBANG (56x56 PX): DRAG, SNAP-TO-EDGE & TAP MENU
+    // -----------------------------------------------------------------------
+    function initCircularFloatingDragAndTap() {
+      const wrapper = document.getElementById('floating-bubble-wrapper');
+      const circleBtn = document.getElementById('circular-floating-btn');
+      const shell = document.getElementById('mobile-shell');
+
+      let isDragging = false;
+      let hasMoved = false;
+      let startX = 0;
+      let startY = 0;
+      let initialLeft = 0;
+      let initialTop = 0;
+
+      circleBtn.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        hasMoved = false;
+        clearTimeout(state.idleOpacityTimeout);
+        wrapper.style.opacity = '1';
+        wrapper.classList.remove('bubble-snap-anim');
+        circleBtn.setPointerCapture(e.pointerId);
+
+        const rect = wrapper.getBoundingClientRect();
+        initialLeft = rect.left;
+        initialTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+      });
+
+      circleBtn.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (Math.hypot(dx, dy) > 6 && !hasMoved) {
+          hasMoved = true;
+          closeFloatingSideMenu();
+        }
+        if (!hasMoved) return;
+
+        const shellRect = shell.getBoundingClientRect();
+        const bubbleSize = 56;
+        const minLeft = shellRect.left + 8;
+        const maxLeft = shellRect.right - bubbleSize - 8;
+        const minTop = 64;
+        const maxTop = window.innerHeight - bubbleSize - 76;
+
+        const nextLeft = Math.max(minLeft, Math.min(maxLeft, initialLeft + dx));
+        const nextTop = Math.max(minTop, Math.min(maxTop, initialTop + dy));
+
+        wrapper.style.left = `${nextLeft}px`;
+        wrapper.style.top = `${nextTop}px`;
+      });
+
+      const finishGesture = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        try { circleBtn.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (!hasMoved) {
+          toggleFloatingSideMenu();
+        } else {
+          snapCircularBubbleToEdge(true);
+          scheduleFloatingIdleOpacity();
+        }
+      };
+
+      circleBtn.addEventListener('pointerup', finishGesture);
+      circleBtn.addEventListener('pointercancel', finishGesture);
+    }
+
+    function snapCircularBubbleToEdge(animate = true) {
+      const wrapper = document.getElementById('floating-bubble-wrapper');
+      const shell = document.getElementById('mobile-shell');
+      if (!wrapper || wrapper.classList.contains('hidden')) return;
+
+      const shellRect = shell.getBoundingClientRect();
+      const bubbleRect = wrapper.getBoundingClientRect();
+      const bubbleSize = 56;
+
+      const bubbleCenterX = bubbleRect.left + bubbleSize / 2;
+      const shellCenterX = shellRect.left + shellRect.width / 2;
+
+      wrapper.classList.toggle('bubble-snap-anim', animate);
+
+      if (bubbleCenterX < shellCenterX) {
+        state.floatingSide = 'left';
+        wrapper.style.left = `${shellRect.left + 12}px`;
+      } else {
+        state.floatingSide = 'right';
+        wrapper.style.left = `${shellRect.right - bubbleSize - 12}px`;
+      }
+
+      const minTop = 64;
+      const maxTop = Math.max(minTop, window.innerHeight - bubbleSize - 76);
+      wrapper.style.top = `${Math.max(minTop, Math.min(maxTop, bubbleRect.top))}px`;
+
+      updateSideMenuDirection();
+    }
+
+    function updateSideMenuDirection() {
+      const sideMenu = document.getElementById('floating-side-menu');
+      if (state.floatingSide === 'left') {
+        sideMenu.style.left = '64px';
+        sideMenu.style.right = 'auto';
+        sideMenu.style.transformOrigin = 'left center';
+      } else {
+        sideMenu.style.left = 'auto';
+        sideMenu.style.right = '64px';
+        sideMenu.style.transformOrigin = 'right center';
+      }
+    }
+
+    function showCircularFloatingButton() {
+      const wrapper = document.getElementById('floating-bubble-wrapper');
+      const shell = document.getElementById('mobile-shell');
+      const shellRect = shell.getBoundingClientRect();
+
+      state.floatingVisible = true;
+      state.floatingMenuOpen = false;
+      state.floatingSide = 'left';
+
+      wrapper.style.left = `${shellRect.left + 12}px`;
+      wrapper.style.top = '185px';
+      wrapper.style.opacity = '1';
+      wrapper.classList.remove('hidden');
+
+      closeFloatingSideMenu();
+      updateSideMenuDirection();
+      scheduleFloatingIdleOpacity();
+    }
+
+    function hideCircularFloatingButton() {
+      const wrapper = document.getElementById('floating-bubble-wrapper');
+      clearTimeout(state.idleOpacityTimeout);
+      state.floatingVisible = false;
+      state.floatingMenuOpen = false;
+      wrapper.classList.add('hidden');
+      closeFloatingSideMenu();
+    }
+
+    function toggleFloatingSideMenu() {
+      if (state.floatingMenuOpen) {
+        closeFloatingSideMenu();
+      } else {
+        openFloatingSideMenu();
+      }
+    }
+
+    function openFloatingSideMenu() {
+      const sideMenu = document.getElementById('floating-side-menu');
+      const wrapper = document.getElementById('floating-bubble-wrapper');
+      clearTimeout(state.idleOpacityTimeout);
+      wrapper.style.opacity = '1';
+
+      updateSideMenuDirection();
+      state.floatingMenuOpen = true;
+      sideMenu.classList.remove('hidden');
+    }
+
+    function closeFloatingSideMenu() {
+      const sideMenu = document.getElementById('floating-side-menu');
+      state.floatingMenuOpen = false;
+      sideMenu.classList.add('hidden');
+      if (state.floatingVisible) {
+        scheduleFloatingIdleOpacity();
+      }
+    }
+
+    function scheduleFloatingIdleOpacity() {
+      clearTimeout(state.idleOpacityTimeout);
+      const wrapper = document.getElementById('floating-bubble-wrapper');
+      state.idleOpacityTimeout = setTimeout(() => {
+        if (state.floatingVisible && !state.floatingMenuOpen) {
+          wrapper.classList.add('bubble-snap-anim');
+          wrapper.style.opacity = String(state.idleOpacity);
+        }
+      }, 1500);
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. PEREKAMAN VIDEO NYATA (GETDISPLAYMEDIA) & FALLBACK OFFSCREEN CANVAS
+    // -----------------------------------------------------------------------
+    function getSupportedRecorderMimeType() {
+      if (typeof MediaRecorder === 'undefined') return 'video/webm';
+      const candidates = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm',
+        'video/mp4'
+      ];
+      for (const mime of candidates) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mime)) {
+          return mime;
+        }
+      }
+      return 'video/webm';
+    }
+
+    function toggleTestFloatingButton() {
+      if (state.recordingStatus !== 'idle') return;
+      state.isTestMode = true;
+      createOffscreenFallbackStream();
+      beginRecordingSession();
+      showToast('Mode uji aktif: geser tombol bulat atau ketuk untuk membuka menu.');
+    }
+
+    async function startRecordingFlow() {
+      if (state.recordingStatus !== 'idle') return;
+      state.isTestMode = false;
+
+      // 1. Coba tangkapan layar asli; jika dibatasi mobile/iframe, gunakan offscreen canvas stream
+      const gotDisplay = await tryAcquireDisplayCapture();
+      if (!gotDisplay) {
+        createOffscreenFallbackStream();
+      }
+
+      if (state.countdown === 0) {
+        beginRecordingSession();
+        return;
+      }
+
+      state.recordingStatus = 'countdown';
+      syncAllRecordingUI();
+
+      const overlay = document.getElementById('countdown-overlay');
+      const numEl = document.getElementById('countdown-number');
+      let remaining = state.countdown;
+      numEl.textContent = remaining;
+      overlay.classList.remove('hidden');
+
+      const cdTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          numEl.textContent = remaining;
+        } else {
+          clearInterval(cdTimer);
+          overlay.classList.add('hidden');
+          beginRecordingSession();
+        }
+      }, 900);
+    }
+
+    async function tryAcquireDisplayCapture() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        return false;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: state.fps } },
+          audio: state.audioMode === 'internal'
+        });
+
+        cleanupStreams();
+        state.screenStream = stream;
+        state.captureMode = 'display';
+
+        // Gabungkan mikrofon jika mode audio = 'mic'
+        const tracks = [...stream.getVideoTracks()];
+        if (state.audioMode === 'internal') {
+          tracks.push(...stream.getAudioTracks());
+        } else if (state.audioMode === 'mic' && navigator.mediaDevices.getUserMedia) {
+          try {
+            state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            tracks.push(...state.micStream.getAudioTracks());
+          } catch (_) {}
+        }
+
+        state.combinedStream = new MediaStream(tracks);
+
+        // Perlindungan Anti-Terekam jika tab browser ini sendiri yang ditangkap
+        const videoTrack = stream.getVideoTracks()[0];
+        const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
+        const overlayLayer = document.getElementById('anti-capture-overlay-layer');
+        if (state.antiCaptureEnabled && settings.displaySurface === 'browser') {
+          overlayLayer.classList.add('tab-capture-masked');
+        } else {
+          overlayLayer.classList.remove('tab-capture-masked');
+        }
+
+        videoTrack.onended = () => {
+          if (state.recordingStatus !== 'idle') {
+            stopRecording();
+          }
+        };
+
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function createOffscreenFallbackStream() {
+      cleanupStreams();
+      state.captureMode = 'canvas-fallback';
+
+      const isLandscape = state.orientation === 'Lanskap';
+      const width = isLandscape ? 1280 : 720;
+      const height = isLandscape ? 720 : 1280;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      state.fallbackCanvas = canvas;
+      state.fallbackCtx = ctx;
+
+      let frameTick = 0;
+      const drawFrame = () => {
+        if (!ctx) return;
+        frameTick += 1;
+
+        // Latar hitam pekat monokrom
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        // Bingkai kartu monokrom di tengah
+        const pad = Math.round(width * 0.07);
+        ctx.strokeStyle = '#2B2B2B';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+
+        // Header label LayarStudio
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${Math.round(width * 0.042)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('LAYARSTUDIO • PEREKAM LAYAR', width / 2, pad + Math.round(height * 0.12));
+
+        // Indikator titik putih berdenyut
+        const pulseRadius = 10 + Math.sin(frameTick * 0.15) * 3;
+        ctx.beginPath();
+        ctx.arc(width / 2, height * 0.36, pulseRadius, 0, Math.PI * 2);
+        ctx.fillStyle = state.recordingStatus === 'paused' ? '#737373' : '#FFFFFF';
+        ctx.fill();
+
+        // Timer durasi akurat pada bingkai video
+        const elapsedSec = Math.floor(getCurrentElapsedMs() / 1000);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 ${Math.round(width * 0.11)}px "JetBrains Mono", monospace`;
+        ctx.fillText(formatDurationHMS(elapsedSec), width / 2, height * 0.50);
+
+        // Informasi spesifikasi rekaman
+        ctx.fillStyle = '#A3A3A3';
+        ctx.font = `500 ${Math.round(width * 0.032)}px Inter, sans-serif`;
+        ctx.fillText(
+          `${state.resolution} • ${state.fps} FPS • Audio: ${state.audioMode.toUpperCase()}`,
+          width / 2,
+          height * 0.58
+        );
+
+        // Gelombang visualizer garis monokrom minimalis
+        const barCount = 24;
+        const barWidth = 8;
+        const gap = 8;
+        const totalWaveWidth = barCount * (barWidth + gap) - gap;
+        const startX = (width - totalWaveWidth) / 2;
+        const baseY = height * 0.72;
+
+        for (let i = 0; i < barCount; i++) {
+          const amp = state.recordingStatus === 'paused' || state.audioMode === 'mute'
+            ? 6
+            : 12 + Math.abs(Math.sin(frameTick * 0.14 + i * 0.55)) * 46;
+          ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#525252';
+          ctx.fillRect(startX + i * (barWidth + gap), baseY - amp / 2, barWidth, amp);
+        }
+
+        // Timestamp waktu nyata perangkat
+        const nowStr = new Date().toLocaleTimeString('id-ID');
+        ctx.fillStyle = '#737373';
+        ctx.font = `500 ${Math.round(width * 0.028)}px "JetBrains Mono", monospace`;
+        ctx.fillText(`Direkam pada ${nowStr}`, width / 2, height - pad - 36);
+      };
+
+      drawFrame();
+      state.fallbackInterval = setInterval(drawFrame, Math.round(1000 / Math.min(30, state.fps)));
+      state.combinedStream = canvas.captureStream(Math.min(30, state.fps));
+    }
+
+    function cleanupStreams() {
+      if (state.fallbackInterval) {
+        clearInterval(state.fallbackInterval);
+        state.fallbackInterval = null;
+      }
+      if (state.screenStream) {
+        state.screenStream.getTracks().forEach(t => t.stop());
+        state.screenStream = null;
+      }
+      if (state.micStream) {
+        state.micStream.getTracks().forEach(t => t.stop());
+        state.micStream = null;
+      }
+      state.combinedStream = null;
+    }
+
+    function getCurrentElapsedMs() {
+      if (state.recordingStatus === 'recording') {
+        return state.activeElapsedMs + (Date.now() - state.lastResumedAt);
+      }
+      return state.activeElapsedMs;
+    }
+
+    function beginRecordingSession() {
+      state.recordingStatus = 'recording';
+      state.activeElapsedMs = 0;
+      state.lastResumedAt = Date.now();
+      state.recordedChunks = [];
+      state.selectedMimeType = getSupportedRecorderMimeType();
+
+      updateTimerDisplays();
+      syncAllRecordingUI();
+      showCircularFloatingButton();
+
+      state.timerInterval = setInterval(() => {
+        if (state.recordingStatus === 'recording') {
+          updateTimerDisplays();
+        }
+      }, 250);
+
+      if (state.combinedStream && typeof MediaRecorder !== 'undefined') {
+        try {
+          state.mediaRecorder = new MediaRecorder(state.combinedStream, {
+            mimeType: state.selectedMimeType
+          });
+          state.mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) {
+              state.recordedChunks.push(e.data);
+            }
+          };
+          state.mediaRecorder.onstop = handleRecorderStopped;
+          state.mediaRecorder.start(400);
+        } catch (_) {
+          // Cadangan jika opsi mimeType tertentu ditolak browser
+          state.mediaRecorder = new MediaRecorder(state.combinedStream);
+          state.mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+          };
+          state.mediaRecorder.onstop = handleRecorderStopped;
+          state.mediaRecorder.start(400);
+        }
+      }
+
+      if (!state.isTestMode) {
+        showToast('Perekaman dimulai. Ketuk tombol bulat untuk kontrol cepat.');
+      }
+    }
+
+    function togglePauseRecording() {
+      if (state.recordingStatus === 'recording') {
+        state.activeElapsedMs += Date.now() - state.lastResumedAt;
+        state.recordingStatus = 'paused';
+        if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+          try { state.mediaRecorder.pause(); } catch (_) {}
+        }
+        updateTimerDisplays();
+        showToast('Perekaman dijeda.');
+      } else if (state.recordingStatus === 'paused') {
+        state.lastResumedAt = Date.now();
+        state.recordingStatus = 'recording';
+        if (state.mediaRecorder && state.mediaRecorder.state === 'paused') {
+          try { state.mediaRecorder.resume(); } catch (_) {}
+        }
+        showToast('Perekaman dilanjutkan.');
+      }
+
+      syncAllRecordingUI();
+      if (state.floatingMenuOpen) {
+        scheduleFloatingIdleOpacity();
+      }
+    }
+
+    function stopRecording() {
+      if (state.recordingStatus === 'idle') return;
+
+      if (state.recordingStatus === 'recording') {
+        state.activeElapsedMs += Date.now() - state.lastResumedAt;
+      }
+      clearInterval(state.timerInterval);
+
+      const finalDurationSec = Math.max(1, Math.round(state.activeElapsedMs / 1000));
+      const wasTest = state.isTestMode;
+
+      state.recordingStatus = 'idle';
+      state.isTestMode = false;
+
+      document.getElementById('anti-capture-overlay-layer').classList.remove('tab-capture-masked');
+      hideCircularFloatingButton();
+      syncAllRecordingUI();
+
+      // Simpan metadata durasi akhir sebelum reset
+      state._pendingFinalDurationSec = finalDurationSec;
+      state._pendingWasTest = wasTest;
+
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        try {
+          state.mediaRecorder.stop();
+        } catch (_) {
+          handleRecorderStopped();
+        }
+      } else {
+        handleRecorderStopped();
+      }
+    }
+
+    async function handleRecorderStopped() {
+      const durationSec = state._pendingFinalDurationSec || 1;
+      const wasTest = state._pendingWasTest;
+
+      // Ambil thumbnail pratinjau monokrom sebelum membersihkan canvas/stream
+      const thumbnailDataUrl = generateMonochromeThumbnail(durationSec);
+      cleanupStreams();
+
+      state.activeElapsedMs = 0;
+      updateTimerDisplays();
+
+      if (wasTest) {
+        state.recordedChunks = [];
+        showToast('Uji tombol bulat selesai.');
+        return;
+      }
+
+      const mimeType = state.selectedMimeType || 'video/webm';
+      const blob = new Blob(state.recordedChunks, { type: mimeType });
+      state.recordedChunks = [];
+
+      const now = new Date();
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const fileStamp = `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}_${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`;
+      const timeLabel = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+      const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+      const record = {
+        id: `rec_${Date.now()}`,
+        timestamp: Date.now(),
+        title: `LayarStudio_${fileStamp}.${ext}`,
+        duration: formatDurationMS(durationSec),
+        durationSec,
+        resolution: state.resolution,
+        fps: state.fps,
+        sizeBytes: blob.size,
+        size: formatBytes(blob.size),
+        createdAt: `Hari ini, ${timeLabel}`,
+        mimeType,
+        blob,
+        thumbnailDataUrl
+      };
+
+      try {
+        await LayarDB.save(record);
+        await loadRecordingsFromDB();
+      } catch (_) {
+        // Cadangan memori sesi jika kuota penyimpanan penuh
+        state.recordings.unshift({
+          ...record,
+          blobUrl: URL.createObjectURL(blob)
+        });
+        renderRecordingsList();
+        updateStorageSummary();
+      }
+
+      if (state.autoSaveToDevice) {
+        triggerDeviceFileDownload(record);
+        showToast('Video tersimpan di aplikasi & diunduh ke perangkat.');
+      } else {
+        showToast('Video tersimpan di daftar Rekaman.');
+      }
+    }
+
+    function generateMonochromeThumbnail(durationSec) {
+      try {
+        const thumbCanvas = document.createElement('canvas');
+        thumbCanvas.width = 320;
+        thumbCanvas.height = 180;
+        const ctx = thumbCanvas.getContext('2d');
+
+        if (state.fallbackCanvas) {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, 320, 180);
+          ctx.drawImage(state.fallbackCanvas, 0, 0, 320, 180);
+          return thumbCanvas.toDataURL('image/png');
+        }
+
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, 320, 180);
+        ctx.strokeStyle = '#2B2B2B';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(8, 8, 304, 164);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('LAYARSTUDIO', 160, 74);
+
+        ctx.fillStyle = '#A3A3A3';
+        ctx.font = '600 12px "JetBrains Mono", monospace';
+        ctx.fillText(`${state.resolution} • ${formatDurationMS(durationSec)}`, 160, 102);
+
+        return thumbCanvas.toDataURL('image/png');
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function syncAllRecordingUI() {
+      const headerDot = document.getElementById('header-status-dot');
+      const headerText = document.getElementById('header-status-text');
+      const cardDot = document.getElementById('card-status-dot');
+      const cardLabel = document.getElementById('card-status-label');
+      const helperText = document.getElementById('card-helper-text');
+
+      const idleArea = document.getElementById('idle-action-area');
+      const activeControls = document.getElementById('active-record-controls');
+      const cardIconPause = document.getElementById('card-icon-pause');
+      const cardIconResume = document.getElementById('card-icon-resume');
+      const cardLabelPause = document.getElementById('card-label-pause');
+
+      const circleBtn = document.getElementById('circular-floating-btn');
+      const bubbleRecDot = document.getElementById('bubble-rec-dot');
+      const bubblePausedIcon = document.getElementById('bubble-paused-icon');
+
+      const fMenuIconPause = document.getElementById('fmenu-icon-pause');
+      const fMenuIconPlay = document.getElementById('fmenu-icon-play');
+      const fMenuLabelPause = document.getElementById('fmenu-label-pause');
+
+      if (state.recordingStatus === 'idle') {
+        headerDot.className = 'w-2 h-2 rounded-full bg-neutral-400';
+        headerText.textContent = 'Siap';
+
+        cardDot.className = 'w-2.5 h-2.5 rounded-full bg-neutral-500';
+        cardLabel.className = 'text-xs font-bold uppercase tracking-widest text-neutral-400';
+        cardLabel.textContent = 'Siap Merekam';
+        helperText.textContent = 'Ketuk tombol putih di bawah untuk mulai merekam layar perangkat Anda';
+
+        idleArea.classList.remove('hidden');
+        activeControls.classList.add('hidden');
+      } else if (state.recordingStatus === 'countdown') {
+        headerDot.className = 'w-2 h-2 rounded-full bg-[#FFFFFF] animate-pulse';
+        headerText.textContent = 'Hitung Mundur';
+        cardLabel.textContent = 'Menghitung Mundur';
+        idleArea.classList.add('hidden');
+      } else if (state.recordingStatus === 'recording') {
+        headerDot.className = 'w-2 h-2 rounded-full bg-[#FFFFFF] animate-ping';
+        headerText.textContent = state.isTestMode ? 'Uji Tombol' : 'Merekam';
+
+        cardDot.className = 'w-2.5 h-2.5 rounded-full bg-[#FFFFFF] animate-pulse';
+        cardLabel.className = 'text-xs font-bold uppercase tracking-widest text-[#FFFFFF]';
+        cardLabel.textContent = state.isTestMode ? 'Uji Tombol Bulat' : 'Merekam';
+        helperText.textContent = 'Geser tombol bulat ke tepi layar atau ketuk untuk membuka kontrol';
+
+        idleArea.classList.add('hidden');
+        activeControls.classList.remove('hidden');
+
+        cardIconPause.classList.remove('hidden');
+        cardIconResume.classList.add('hidden');
+        cardLabelPause.textContent = 'Jeda';
+
+        circleBtn.className = 'w-14 h-14 rounded-full bg-[#111111] border-2 border-[#FFFFFF] shadow-[0_8px_24px_rgba(0,0,0,0.9)] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing active:scale-95 transition-transform';
+        bubbleRecDot.classList.remove('hidden');
+        bubblePausedIcon.classList.add('hidden');
+
+        fMenuIconPause.classList.remove('hidden');
+        fMenuIconPlay.classList.add('hidden');
+        fMenuLabelPause.textContent = 'Jeda';
+      } else if (state.recordingStatus === 'paused') {
+        headerDot.className = 'w-2 h-2 rounded-full bg-neutral-400';
+        headerText.textContent = 'Dijeda';
+
+        cardDot.className = 'w-2.5 h-2.5 rounded-full bg-neutral-400';
+        cardLabel.className = 'text-xs font-bold uppercase tracking-widest text-neutral-300';
+        cardLabel.textContent = 'Dijeda';
+        helperText.textContent = 'Ketuk Lanjutkan pada tombol bulat untuk meneruskan rekaman';
+
+        cardIconPause.classList.add('hidden');
+        cardIconResume.classList.remove('hidden');
+        cardLabelPause.textContent = 'Lanjutkan';
+
+        circleBtn.className = 'w-14 h-14 rounded-full bg-[#181818] border-2 border-neutral-400 shadow-[0_8px_24px_rgba(0,0,0,0.9)] flex flex-col items-center justify-center cursor-grab active:cursor-grabbing active:scale-95 transition-transform';
+        bubbleRecDot.classList.add('hidden');
+        bubblePausedIcon.classList.remove('hidden');
+
+        fMenuIconPause.classList.add('hidden');
+        fMenuIconPlay.classList.remove('hidden');
+        fMenuLabelPause.textContent = 'Lanjutkan';
+      }
+    }
+
+    function formatDurationHMS(totalSeconds) {
+      const hrs = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+      const secs = String(totalSeconds % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function formatDurationMS(totalSeconds) {
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+      const secs = String(Math.floor(totalSeconds % 60)).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0.0 MB';
+      if (bytes < 1024 * 1024) {
+        return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+      }
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function updateTimerDisplays() {
+      const elapsedSec = Math.floor(getCurrentElapsedMs() / 1000);
+      document.getElementById('main-timer-display').textContent = formatDurationHMS(elapsedSec);
+      document.getElementById('bubble-timer-text').textContent = elapsedSec >= 3600
+        ? formatDurationHMS(elapsedSec)
+        : formatDurationMS(elapsedSec);
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. DAFTAR REKAMAN (RENDER, UNDUH KE PERANGKAT, HAPUS)
+    // -----------------------------------------------------------------------
+    function updateStorageSummary() {
+      const count = state.recordings.length;
+      const totalBytes = state.recordings.reduce((acc, item) => acc + (item.sizeBytes || (item.blob ? item.blob.size : 0)), 0);
+      document.getElementById('storage-summary-text').textContent = `${count} Video • ${formatBytes(totalBytes)} tersimpan`;
+    }
+
+    function renderRecordingsList() {
+      const listEl = document.getElementById('recordings-list');
+      const countPill = document.getElementById('recordings-count-pill');
+      const navBadge = document.getElementById('nav-recordings-badge');
+
+      const total = state.recordings.length;
+      countPill.textContent = `${total} Video`;
+      navBadge.textContent = total;
+      navBadge.classList.toggle('hidden', total === 0);
+
+      if (total === 0) {
+        listEl.innerHTML = `
+          <div class="rounded-3xl bg-[#111111] border border-dashed border-[#2B2B2B] p-8 text-center space-y-2.5">
+            <p class="text-sm font-bold text-[#FFFFFF]">Belum ada rekaman tersimpan</p>
+            <p class="text-xs text-neutral-400 leading-relaxed">
+              Mulai rekam layar di tab <strong class="text-[#FFFFFF]">Rekam</strong>. Semua hasil rekaman tersimpan otomatis di perangkat Anda.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = state.recordings.map(item => {
+        const isConfirmingDelete = state.pendingDeleteId === item.id;
+        return `
+          <article class="rounded-2xl bg-[#111111] border border-[#2B2B2B] p-3 space-y-3">
+            <!-- Bagian Atas Kartu: Thumbnail Pratinjau + Detail Video -->
+            <div onclick="openFullscreenPlayer('${item.id}')" class="flex items-center gap-3 cursor-pointer group">
+              <div class="relative w-24 h-16 rounded-xl bg-[#000000] border border-[#2B2B2B] overflow-hidden shrink-0 flex items-center justify-center">
+                ${item.thumbnailDataUrl
+                  ? `<img src="${item.thumbnailDataUrl}" alt="${item.title}" class="w-full h-full object-cover opacity-85 group-hover:opacity-100 transition" />`
+                  : ''
+                }
+                <div class="absolute inset-0 bg-[#000000]/35 flex items-center justify-center">
+                  <span class="w-7 h-7 rounded-full bg-[#FFFFFF] text-[#000000] flex items-center justify-center">
+                    <svg class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor">
+                      <polygon points="6 4 20 12 6 20 6 4" />
+                    </svg>
+                  </span>
+                </div>
+                <span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-[#000000]/90 border border-[#2B2B2B] font-mono text-[10px] font-bold text-[#FFFFFF]">
+                  ${item.duration}
+                </span>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#181818] border border-[#2B2B2B] text-[10px] font-semibold text-neutral-300 mb-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#FFFFFF]"></span>
+                  <span>Tersimpan di Perangkat</span>
+                </div>
+                <h3 class="text-xs font-bold text-[#FFFFFF] truncate">${item.title}</h3>
+                <p class="text-[11px] text-neutral-400 mt-0.5">${item.resolution} • ${item.fps} FPS • ${item.size}</p>
+              </div>
+            </div>
+
+            <!-- Bagian Bawah Kartu: Tombol Putar Layar Penuh, Simpan ke Perangkat & Hapus -->
+            <div class="flex items-center gap-2 pt-2 border-t border-[#2B2B2B]">
+              <button type="button" onclick="openFullscreenPlayer('${item.id}')"
+                class="flex-1 py-2.5 px-3 rounded-xl bg-[#FFFFFF] hover:bg-neutral-200 text-[#000000] text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="6 4 20 12 6 20 6 4" />
+                </svg>
+                <span>Putar Layar Penuh</span>
+              </button>
+
+              <button type="button" onclick="downloadRecordingById('${item.id}')"
+                class="py-2.5 px-3 rounded-xl bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-[#FFFFFF] text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition"
+                title="Simpan ke Perangkat">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" x2="12" y1="15" y2="3" />
+                </svg>
+                <span>Simpan</span>
+              </button>
+
+              <button type="button" onclick="handleDeleteClick('${item.id}')"
+                class="py-2.5 px-3 rounded-xl ${isConfirmingDelete ? 'bg-[#FFFFFF] text-[#000000] font-extrabold' : 'bg-[#181818] hover:bg-neutral-800 border border-[#2B2B2B] text-neutral-300 font-semibold'} text-xs active:scale-95 transition"
+                title="Hapus Rekaman">
+                ${isConfirmingDelete ? 'Yakin?' : 'Hapus'}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function triggerDeviceFileDownload(record) {
+      const url = record.blobUrl || (record.blob ? URL.createObjectURL(record.blob) : '');
+      if (!url) return;
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = record.title || `LayarStudio_${Date.now()}.webm`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      if (!record.blobUrl) {
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
+    }
+
+    function downloadRecordingById(id) {
+      const item = state.recordings.find(r => r.id === id);
+      if (!item) return;
+      triggerDeviceFileDownload(item);
+      showToast('Mengunduh video ke perangkat...');
+    }
+
+    async function handleDeleteClick(id) {
+      if (state.pendingDeleteId !== id) {
+        state.pendingDeleteId = id;
+        renderRecordingsList();
+        setTimeout(() => {
+          if (state.pendingDeleteId === id) {
+            state.pendingDeleteId = null;
+            renderRecordingsList();
+          }
+        }, 3000);
+        return;
+      }
+
+      state.pendingDeleteId = null;
+      const target = state.recordings.find(r => r.id === id);
+      if (target && target.blobUrl) {
+        URL.revokeObjectURL(target.blobUrl);
+      }
+
+      try {
+        await LayarDB.remove(id);
+      } catch (_) {}
+
+      state.recordings = state.recordings.filter(r => r.id !== id);
+      renderRecordingsList();
+      updateStorageSummary();
+      showToast('Rekaman dihapus dari perangkat.');
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. PEMUTAR VIDEO MODE PENUH (FULLSCREEN VIDEO PLAYER MONOCHROME)
+    // -----------------------------------------------------------------------
+    function initFullscreenPlayerEvents() {
+      const video = document.getElementById('fs-video-element');
+      const seekbar = document.getElementById('fs-seekbar');
+      const curTimeEl = document.getElementById('fs-current-time');
+      const totTimeEl = document.getElementById('fs-total-time');
+
+      video.addEventListener('loadedmetadata', () => {
+        if (isFinite(video.duration)) {
+          seekbar.max = video.duration;
+          totTimeEl.textContent = formatDurationMS(video.duration);
+        }
+      });
+
+      video.addEventListener('timeupdate', () => {
+        if (isFinite(video.duration) && video.duration > 0) {
+          seekbar.max = video.duration;
+          seekbar.value = video.currentTime;
+          curTimeEl.textContent = formatDurationMS(video.currentTime);
+          totTimeEl.textContent = formatDurationMS(video.duration);
+        }
+      });
+
+      video.addEventListener('play', syncPlayerPlayPauseUI);
+      video.addEventListener('pause', syncPlayerPlayPauseUI);
+      video.addEventListener('ended', syncPlayerPlayPauseUI);
+
+      seekbar.addEventListener('input', () => {
+        if (isFinite(video.duration)) {
+          video.currentTime = Number(seekbar.value);
+          curTimeEl.textContent = formatDurationMS(video.currentTime);
+        }
+      });
+
+      document.addEventListener('fullscreenchange', updateSystemFullscreenLabel);
+      document.addEventListener('webkitfullscreenchange', updateSystemFullscreenLabel);
+    }
+
+    function openFullscreenPlayer(id) {
+      const item = state.recordings.find(r => r.id === id);
+      if (!item || !item.blobUrl) {
+        showToast('Berkas video tidak tersedia.');
+        return;
+      }
+
+      state.activePlayerId = id;
+      state.speedIndex = 0;
+
+      const overlay = document.getElementById('fullscreen-player-overlay');
+      const video = document.getElementById('fs-video-element');
+      const seekbar = document.getElementById('fs-seekbar');
+
+      document.getElementById('fs-video-title').textContent = item.title;
+      document.getElementById('fs-video-meta').textContent = `${item.resolution} • ${item.fps} FPS • ${item.size}`;
+      document.getElementById('fs-speed-btn').textContent = '1x';
+      document.getElementById('fs-current-time').textContent = '00:00';
+      document.getElementById('fs-total-time').textContent = item.duration;
+
+      seekbar.value = 0;
+      seekbar.max = item.durationSec || 100;
+
+      video.src = item.blobUrl;
+      video.playbackRate = 1;
+      video.muted = false;
+      syncPlayerMuteUI();
+
+      document.getElementById('fs-download-btn').onclick = () => downloadRecordingById(item.id);
+
+      overlay.classList.remove('hidden');
+      video.play().catch(() => {
+        syncPlayerPlayPauseUI();
+      });
+    }
+
+    function closeFullscreenPlayer() {
+      const overlay = document.getElementById('fullscreen-player-overlay');
+      const video = document.getElementById('fs-video-element');
+
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        try {
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch (_) {}
+      }
+
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      state.activePlayerId = null;
+      overlay.classList.add('hidden');
+    }
+
+    function togglePlayerPlayPause() {
+      const video = document.getElementById('fs-video-element');
+      if (video.paused || video.ended) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+      syncPlayerPlayPauseUI();
+    }
+
+    function syncPlayerPlayPauseUI() {
+      const video = document.getElementById('fs-video-element');
+      const isPaused = video.paused || video.ended;
+
+      document.getElementById('fs-icon-play').classList.toggle('hidden', !isPaused);
+      document.getElementById('fs-icon-pause').classList.toggle('hidden', isPaused);
+      document.getElementById('fs-playpause-label').textContent = isPaused ? 'Putar' : 'Jeda';
+      document.getElementById('fs-center-play-badge').classList.toggle('hidden', !isPaused);
+    }
+
+    function cyclePlaybackSpeed() {
+      const video = document.getElementById('fs-video-element');
+      state.speedIndex = (state.speedIndex + 1) % state.playbackSpeeds.length;
+      const nextRate = state.playbackSpeeds[state.speedIndex];
+      video.playbackRate = nextRate;
+      document.getElementById('fs-speed-btn').textContent = `${nextRate}x`;
+    }
+
+    function togglePlayerMute() {
+      const video = document.getElementById('fs-video-element');
+      video.muted = !video.muted;
+      syncPlayerMuteUI();
+    }
+
+    function syncPlayerMuteUI() {
+      const video = document.getElementById('fs-video-element');
+      document.getElementById('fs-icon-unmuted').classList.toggle('hidden', video.muted);
+      document.getElementById('fs-icon-muted').classList.toggle('hidden', !video.muted);
+    }
+
+    async function toggleSystemFullscreen() {
+      const container = document.getElementById('fullscreen-player-overlay');
+      const video = document.getElementById('fs-video-element');
+
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } else if (container.requestFullscreen) {
+          await container.requestFullscreen();
+        } else if (container.webkitRequestFullscreen) {
+          await container.webkitRequestFullscreen();
+        } else if (video.webkitEnterFullscreen) {
+          // Dukungan khusus iOS Safari
+          video.webkitEnterFullscreen();
+        } else {
+          showToast('Mode layar penuh aplikasi sudah aktif.');
+        }
+      } catch (_) {
+        showToast('Mode layar penuh aplikasi sudah aktif.');
+      }
+      updateSystemFullscreenLabel();
+    }
+
+    function updateSystemFullscreenLabel() {
+      const isSystemFS = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      document.getElementById('fs-system-label').textContent = isSystemFS ? 'Keluar Layar Penuh' : 'Layar Penuh Sistem';
+    }
+  </script>
+</body>
+</html>

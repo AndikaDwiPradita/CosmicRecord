@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floating_side_menu"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center"
+    android:background="@drawable/bg_side_menu"
+    android:padding="4dp"
+    android:layout_marginTop="40dp">
+
+    <Button
+        android:id="@+id/floating_menu_pause_btn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="2dp"
+        android:text="Jeda"
+        android:textColor="@color/primary_text"
+        android:textSize="10sp"
+        android:background="@drawable/bg_rounded_white_small" />
+
+    <Button
+        android:id="@+id/floating_menu_stop_btn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="2dp"
+        android:text="Berhenti"
+        android:textColor="@color/pitch"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:background="@drawable/bg_button_stop" />
+</LinearLayout>

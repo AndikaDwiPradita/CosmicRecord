@@ -1,0 +1,58 @@
+Product Requirements Document (PRD): Cosmic Record
+| Atribut | Spesifikasi |
+|---|---|
+| Nama Aplikasi | Cosmic Record |
+| Package Name | com.cosmic.record |
+| Referensi Desain UI | /storage/emulated/0/Termux/CosmicRecord/desain.html |
+| Direktori Kode Sumber | /storage/emulated/0/Termux/CosmicRecord |
+| Repositori GitHub | CosmicRecord |
+| Direktori Output Rekaman | /storage/emulated/0/Cosmic Record |
+| Target Kompatibilitas | Semua Smartphone Android (API 23 / Android 6.0 hingga Android 15+, semua merek & ukuran layar) |
+| Pipeline Build | GitHub Actions (assembleDebug APK — wajib lulus tanpa error) |
+1. Alur Eksekusi Wajib (Agent Pipeline)
+Agen pengembang wajib menjalankan tahapan berikut secara berurutan di dalam direktori /storage/emulated/0/Termux/CosmicRecord tanpa melewatkan satu langkah pun:
+ * Inspeksi Referensi Desain: Baca dan analisis seluruh struktur HTML, CSS, tipografi, tata letak, komponen, dan interaksi di dalam /storage/emulated/0/Termux/CosmicRecord/desain.html. Jangan menghapus atau menimpa berkas desain.html.
+ * Implementasi Proyek Android Native: Bangun struktur proyek Android Gradle lengkap (Kotlin) di dalam /storage/emulated/0/Termux/CosmicRecord dengan tampilan UI/UX yang identik secara visual dan fungsional dengan desain.html.
+ * Konfigurasi CI/CD GitHub Actions: Buat berkas workflow .github/workflows/build-apk.yml untuk mengompilasi berkas .apk secara otomatis setiap kali terjadi push. Karena proyek disimpan di penyimpanan bersama /storage/emulated/0 (yang tidak menyimpan atribut chmod +x secara native), pastikan izin eksekusi gradlew dicatat langsung ke indeks Git melalui git update-index --chmod=+x gradlew serta ditambahkan langkah chmod +x gradlew di workflow CI.
+ * Inisialisasi Git & Upload ke GitHub: Inisialisasi repositori Git di /storage/emulated/0/Termux/CosmicRecord, buat repositori GitHub baru bernama CosmicRecord, lalu lakukan commit dan push seluruh kode sumber.
+ * Pemantauan Build & Perbaikan Bug Iteratif:
+   * Pantau proses build di GitHub Actions menggunakan gh run list dan gh run watch.
+   * Jika build gagal atau ditemukan error/bug kompilasi, baca detail log menggunakan gh run view --log-failed, perbaiki kode di /storage/emulated/0/Termux/CosmicRecord, commit dan push ulang, lalu pantau kembali hingga status workflow benar-benar completed dengan kesimpulan success dan menghasilkan artefak .apk yang valid.
+2. Referensi Desain UI (desain.html) & Tema Monochrome
+Seluruh tampilan layar native Android (XML View / Jetpack Compose) wajib mereplikasi desain pada /storage/emulated/0/Termux/CosmicRecord/desain.html secara presisi:
+ * Tema Pure Monochrome:
+   * Latar belakang utama hitam pekat (#000000), permukaan kartu (#111111), elemen interaktif sekunder (#1C1C1C), garis batas tipis (#2B2B2B), serta aksen/teks utama putih kontras tinggi (#FFFFFF) dan teks sekunder abu-abu (#A3A3A3).
+ * Struktur Navigasi 3 Tab Terpisah:
+   * Tab Rekam: Indikator status waktu nyata, penghitung waktu digital besar (00:00:00 monospace), pemilih sumber audio (Mikrofon, Audio Internal, Internal + Mik, Bisukan), tombol utama Mulai Rekam, dan tombol Uji Tombol Bulat.
+   * Tab Rekaman: Lencana penghitung jumlah video, daftar video yang dibaca langsung dari /storage/emulated/0/Cosmic Record (thumbnail, nama berkas, durasi, resolusi, ukuran MB), tombol aksi Putar, Bagikan, dan Hapus, serta Pemutar Video Mode Penuh (Full-Screen Player) dengan kontrol kecepatan (1x, 1.5x, 2x), seek bar, dan bisukan suara.
+   * Tab Pengaturan: Pengaturan persisten untuk Resolusi (720p, 1080p, 1440p), Frame Rate (30 FPS, 60 FPS), Orientasi (Otomatis, Potret, Lanskap), Hitung Mundur (0s, 3s, 5s), Opasitas Tombol Bulat saat Diam, dan sakelar Perlindungan Anti-Terekam.
+ * Tombol Bulat Mengambang (Non-PiP Overlay):
+   * Tombol bulat berukuran 56dp × 56dp menggunakan WindowManager (TYPE_APPLICATION_OVERLAY), dapat digeser bebas (drag), menempel otomatis ke tepi layar (snap-to-edge), meredup saat diam, memunculkan menu Jeda / Lanjutkan dan Berhenti di sampingnya saat diketuk, serta menerapkan perlindungan agar tidak ikut terekam dalam video.
+3. Kompatibilitas Universal Semua Smartphone Device
+Untuk memastikan aplikasi berjalan stabil dan tidak force close di berbagai merek ponsel (Samsung OneUI, Xiaomi MIUI/HyperOS, Oppo ColorOS, Vivo FuntouchOS, Realme UI, Pixel, dll.), terapkan standar rekayasa berikut:
+ * Dukungan Versi Android Luas (minSdk = 23, targetSdk = 34):
+   * Android 10 ke atas (API 29–34+): Simpan video via MediaStore.Video.Media dengan RELATIVE_PATH = "Cosmic Record" (mengarah ke /storage/emulated/0/Cosmic Record) dan aktifkan dukungan perekaman Audio Internal menggunakan AudioPlaybackCaptureConfiguration.
+   * Android 6.0 hingga 9 (API 23–28): Gunakan direktori File(Environment.getExternalStorageDirectory(), "Cosmic Record") dengan pemeriksaan izin WRITE_EXTERNAL_STORAGE serta MediaScannerConnection.scanFile() agar video langsung terbaca di galeri. Sembunyikan atau alihkan opsi Audio Internal ke Mikrofon secara anggun pada perangkat di bawah API 29.
+   * Jeda/Lanjutkan (MediaRecorder.pause()/resume()): Gunakan API bawaan pada Android 7.0 ke atas (API 24+) dan sediakan fallback aman pada API 23 agar tidak melempar NoSuchMethodError.
+ * Dukungan Semua Arsitektur CPU & Ukuran Layar:
+   * Kompilasi mendukung semua ABI (armeabi-v7a, arm64-v8a, x86, x86_64) tanpa dependensi native yang mengunci satu arsitektur.
+   * Tata letak responsif dengan ScrollView / ConstraintLayout, penanganan WindowInsets untuk layar berponi (notch), punch-hole, serta rasio aspek panjang (20:9, 21:9) maupun layar kecil (320dp).
+ * Penanganan Profil Video Adaptif & OEM Quirks:
+   * Deteksi kemampuan encoder perangkat menggunakan CamcorderProfile / MediaCodecList sebelum memulai MediaRecorder. Jika perangkat tidak mendukung 1440p atau 60 FPS, turunkan otomatis ke profil tertinggi yang didukung perangkat (1080p/720p 30 FPS) serta bulatkan dimensi lebar/tinggi ke kelipatan 16 (macroblock alignment) agar encoder H.264 tidak gagal di chipset MediaTek, Exynos, maupun Unisoc.
+   * Bungkus pemanggilan WindowManager.addView(), MediaProjection, VirtualDisplay, dan MediaRecorder dalam blok try-catch dengan pesan umpan balik jelas bagi pengguna apabila izin Display Over Other Apps dibatasi oleh ROM OEM.
+   * Deklarasikan android:foregroundServiceType="mediaProjection|microphone" lengkap dengan izin FOREGROUND_SERVICE_MEDIA_PROJECTION dan FOREGROUND_SERVICE_MICROPHONE sesuai aturan Android 14 ke atas.
+4. Konfigurasi GitHub Actions (.github/workflows/build-apk.yml)
+Buat workflow CI yang andal dan cepat:
+ * Trigger: push dan pull_request pada branch main / master, ditambah workflow_dispatch.
+ * Environment: ubuntu-latest dengan actions/setup-java@v4 (Temurin JDK 17) dan gradle/actions/setup-gradle@v4.
+ * Langkah Verifikasi:
+   * Berikan izin eksekusi chmod +x gradlew.
+   * Jalankan ./gradlew testDebugUnitTest assembleDebug --stacktrace untuk memvalidasi kompilasi Kotlin/Java, resource XML, dan pengemasan APK.
+   * Unggah hasil build app/build/outputs/apk/debug/app-debug.apk sebagai artefak GitHub Actions bernama CosmicRecord-debug-apk.
+5. Kriteria Keberhasilan (Definition of Done)
+Tugas dinyatakan selesai hanya jika seluruh kondisi berikut terpenuhi:
+ * Berkas desain.html di /storage/emulated/0/Termux/CosmicRecord tetap utuh dan UI aplikasi Android yang dibangun mencerminkan desain serta tema monokrom tersebut.
+ * Seluruh kode sumber proyek Android tersimpan rapi di /storage/emulated/0/Termux/CosmicRecord.
+ * Kode telah di-push ke repositori GitHub bernama CosmicRecord.
+ * Workflow GitHub Actions telah selesai dijalankan, seluruh error/bug (jika ada) telah diperbaiki, dan status akhir build adalah Success (Hijau) dengan artefak .apk yang siap diunduh.
+ * Aplikasi mendukung berbagai versi Android dan ukuran layar smartphone, serta menyimpan hasil rekaman secara persisten ke /storage/emulated/0/Cosmic Record.
