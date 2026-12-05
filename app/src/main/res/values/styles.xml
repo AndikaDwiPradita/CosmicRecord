@@ -1,51 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Theme -->
-    <style name="Theme.CosmicRecord" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:windowBackground">@color/pitch</item>
-        <item name="android:statusBarColor">@color/pitch</item>
-        <item name="android:navigationBarColor">@color/pitch</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="colorPrimary">@color/primary_text</item>
-        <item name="colorOnPrimary">@color/pitch</item>
-        <item name="colorPrimaryContainer">@color/surface</item>
-        <item name="colorOnPrimaryContainer">@color/primary_text</item>
-        <item name="colorSecondary">@color/secondary_text</item>
-        <item name="colorOnSecondary">@color/pitch</item>
-        <item name="colorSecondaryContainer">@color/elevated</item>
-        <item name="colorOnSecondaryContainer">@color/primary_text</item>
-        <item name="colorSurface">@color/surface</item>
-        <item name="colorOnSurface">@color/primary_text</item>
-        <item name="colorSurfaceVariant">@color/elevated</item>
-        <item name="colorOnSurfaceVariant">@color/secondary_text</item>
-        <item name="colorError">@color/recording_red</item>
-        <item name="colorOnError">@color/primary_text</item>
-        <item name="android:textColorPrimary">@color/primary_text</item>
-        <item name="android:textColorSecondary">@color/secondary_text</item>
+    <style name="Widget.CosmicRecord.TextView" parent="Widget.Material3.TextView" />
+
+    <style name="Widget.CosmicRecord.Button" parent="Widget.Material3.Button">
         <item name="android:textColor">@color/primary_text</item>
-        <item name="android:editTextColor">@color/primary_text</item>
-        <item name="android:colorControlNormal">@color/stroke</item>
-        <item name="android:colorControlActivated">@color/primary_text</item>
-        <item name="android:colorControlHighlight">@color/elevated</item>
-        <item name="android:colorButtonNormal">@color/elevated</item>
-        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.CosmicRecord.Small</item>
-        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.CosmicRecord.Medium</item>
-        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.CosmicRecord.Large</item>
+        <item name="android:backgroundTint">@color/surface</item>
     </style>
 
-    <style name="ShapeAppearance.CosmicRecord.Small" parent="ShapeAppearance.Material3.SmallComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">8dp</item>
-    </style>
-
-    <style name="ShapeAppearance.CosmicRecord.Medium" parent="ShapeAppearance.Material3.MediumComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">12dp</item>
-    </style>
-
-    <style name="ShapeAppearance.CosmicRecord.Large" parent="ShapeAppearance.Material3.LargeComponent">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+    <style name="View.CosmicRecord" parent="View">
+        <item name="android:background">@color/surface</item>
+        <item name="android:textColor">@color/primary_text</item>
     </style>
 </resources>
