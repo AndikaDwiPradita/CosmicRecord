@@ -1,14 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Widget.CosmicRecord.TextView" parent="Widget.Material3.TextView" />
-
-    <style name="Widget.CosmicRecord.Button" parent="Widget.Material3.Button">
-        <item name="android:textColor">@color/primary_text</item>
-        <item name="android:backgroundTint">@color/surface</item>
-    </style>
-
-    <style name="View.CosmicRecord" parent="View">
-        <item name="android:background">@color/surface</item>
-        <item name="android:textColor">@color/primary_text</item>
-    </style>
 </resources>
