@@ -259,7 +259,7 @@ class RecordingService : Service() {
     private fun buildNotification(): Notification {
         val contentIntent = PendingIntent.getActivity(
             this, 0,
-            Intent(this, ::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(this, RecordingService::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
