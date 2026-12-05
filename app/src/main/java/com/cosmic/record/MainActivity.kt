@@ -121,12 +121,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        loadSettings()
-
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         initViews()
+
+        preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        loadSettings()
+
         setupListeners()
         updateUI()
         loadRecordingsList()
@@ -395,7 +396,7 @@ class MainActivity : AppCompatActivity() {
             != PackageManager.PERMISSION_GRANTED
         ) {
             showToast("Izin mikrofon diperlukan")
-            requestPermissions()
+            requestPermissionsIfNeeded()
             return
         }
 
@@ -427,7 +428,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupMediaRecorder() {
-        val dir = File(Environment.getExternalStorageDirectory(), RECORDINGS_DIR)
+        val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            File(
+                getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+                    ?: filesDir,
+                RECORDINGS_DIR
+            )
+        } else {
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), RECORDINGS_DIR)
+        }
         if (!dir.exists()) dir.mkdirs()
 
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
@@ -441,52 +450,21 @@ class MainActivity : AppCompatActivity() {
         }
 
         mediaRecorder?.apply {
-            if (audioMode == "mute") {
-                setVideoSource(MediaRecorder.VideoSource.SURFACE)
-            } else {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                setVideoSource(MediaRecorder.VideoSource.SURFACE)
-            }
+            // Use microphone only (screen recording would require MediaProjection + VirtualDisplay,
+            // which needs a service - RecordingService - wired up for the foreground screen capture).
+            setAudioSource(MediaRecorder.AudioSource.MIC)
 
             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             setOutputFile(outputFile?.absolutePath)
 
-            // Set video encoder
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            }
+            setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
 
-            // Set video size aligned to macroblock (multiple of 16)
-            val (width, height) = getResolutionSize(resolution)
-            val alignedWidth = (width + 15) / 16 * 16
-            val alignedHeight = (height + 15) / 16 * 16
+            setAudioSamplingRate(44100)
+            setAudioChannels(2)
+            setAudioEncodingBitRate(192000)
 
-            try {
-                setVideoSize(alignedWidth, alignedHeight)
-                setVideoEncodingBitRate(4_000_000)
-                setVideoFrameRate(fps)
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to set video params: ${e.message}")
-                try {
-                    setVideoSize(1280, 720)
-                    setVideoFrameRate(30)
-                } catch (e2: Exception) {
-                    Log.w(TAG, "Fallback video params failed: ${e2.message}")
-                }
-            }
-
-            setMaxDuration(-1)
-            setMaxFileSize(-1)
-        }
-    }
-
-    private fun getResolutionSize(res: String): Pair<Int, Int> {
-        return when (res) {
-            "720p" -> Pair(1280, 720)
-            "1080p" -> Pair(1920, 1080)
-            "1440p" -> Pair(2560, 1440)
-            else -> Pair(1920, 1080)
+            setMaxDuration(0)
+            setMaxFileSize(0)
         }
     }
 
@@ -634,11 +612,11 @@ class MainActivity : AppCompatActivity() {
 
         // Status dot color
         val dotColor = when {
-            isRecording && !isPaused -> R.color.recording_red
-            isRecording && isPaused -> R.color.secondary_text
-            else -> R.color.secondary_text
+            isRecording && !isPaused -> ContextCompat.getColor(this, R.color.recording_red)
+            isRecording && isPaused -> ContextCompat.getColor(this, R.color.secondary_text)
+            else -> ContextCompat.getColor(this, R.color.secondary_text)
         }
-        statusDot.setBackgroundResource(dotColor)
+        statusDot.setBackgroundColor(dotColor)
 
         // Buttons visibility
         startButton.visibility = if (isRecording) View.GONE else View.VISIBLE
@@ -869,8 +847,12 @@ class MainActivity : AppCompatActivity() {
 
     // ===== STORAGE =====
     private fun loadRecordingsList() {
-        val dir = File(Environment.getExternalStorageDirectory(), RECORDINGS_DIR)
-        val files = dir.listFiles { file -> file.extension.equals("mp4", true) }
+        val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, RECORDINGS_DIR)
+        } else {
+            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), RECORDINGS_DIR)
+        }
+        val files = dir.listFiles { file -> file.extension.equals("mp4", true) || file.extension.equals("m4a", true) || file.extension.equals("aac", true) }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
 
@@ -922,13 +904,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun playVideo(file: File) {
         try {
+            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                androidx.core.content.FileProvider.getUriForFile(
+                    this,
+                    "${packageName}.fileprovider",
+                    file
+                )
+            } else {
+                Uri.fromFile(file)
+            }
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(Uri.fromFile(file), "video/mp4")
+                setDataAndType(uri, "video/mp4")
                 flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
             }
             startActivity(intent)
         } catch (e: Exception) {
-            showToast("Tidak ada aplikasi pemutar video")
+            showToast("Tidak ada aplikasi pemutar video: ${e.message}")
         }
     }
 
