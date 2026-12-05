@@ -11,7 +11,6 @@ import android.media.MediaProjection
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
-import android.util.DisplayMetrics
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import java.io.File
@@ -145,15 +144,10 @@ class RecordingService : Service() {
         val surface = mediaRecorder?.getSurface()
         if (surface == null) return
 
-        val dm = DisplayMetrics()
-        dm.densityDpi = resources.displayMetrics.densityDpi
-        dm.width = width
-        dm.height = height
-
         @Suppress("DEPRECATION")
         virtualDisplay = mediaProjection?.createVirtualDisplay(
             "CosmicRecord",
-            width, height, dm.densityDpi,
+            width, height, resources.displayMetrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             surface, null, null
         )
