@@ -2,14 +2,57 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/pitch"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="@color/pitch">
 
-    <View
+    <!-- Top bar -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/stroke" />
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="12dp"
+        android:background="@color/transparent_black_90">
 
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/fs_video_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Rekaman Layar"
+                android:textColor="@color/primary_text"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <TextView
+                android:id="@+id/fs_video_meta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1080p • 60 FPS"
+                android:textColor="@color/secondary_text"
+                android:textSize="11sp"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/fs_close_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Tutup"
+            android:textColor="@color/primary_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_button_elevated" />
+    </LinearLayout>
+
+    <!-- Video View -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -17,59 +60,37 @@
         android:background="@color/pitch">
 
         <VideoView
-            android:id="@+id/video_view"
+            android:id="@+id/fs_video_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_gravity="center" />
 
+        <ProgressBar
+            android:id="@+id/fs_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
     </FrameLayout>
 
+    <!-- Controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surface"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:padding="16dp"
+        android:background="@color/surface">
 
-        <SeekBar
-            android:id="@+id/seek_bar"
-            android:layout_width="match_parent"
+        <Button
+            android:id="@+id/fs_play_pause_btn"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center">
-
-            <ImageButton
-                android:id="@+id/btn_play_pause"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_play" />
-
-            <ImageButton
-                android:id="@+id/btn_speed"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_speed" />
-
-            <ImageButton
-                android:id="@+id/btn_mute"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_volume_up" />
-
-            <ImageButton
-                android:id="@+id/btn_download"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_download" />
-        </LinearLayout>
+            android:text="Putar/Jeda"
+            android:textColor="@color/primary_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:background="@drawable/bg_button_elevated" />
     </LinearLayout>
+
 </LinearLayout>

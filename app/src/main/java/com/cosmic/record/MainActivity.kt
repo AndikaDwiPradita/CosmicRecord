@@ -2,19 +2,21 @@ package com.cosmic.record
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
-import android.media.MediaRecorder
+import android.hardware.display.DisplayManager
+import android.hardware.display.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -23,19 +25,15 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -43,11 +41,12 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "CosmicRecord"
         private const val REQ_PERMISSIONS = 1001
+        private const val REQ_OVERLAY = 1002
         private const val PREFS_NAME = "CosmicRecordPrefs"
         private const val RECORDINGS_DIR = "Cosmic Record"
     }
 
-    // UI Views
+    // Main record card
     private lateinit var timerText: TextView
     private lateinit var statusDot: View
     private lateinit var statusLabel: TextView
@@ -64,8 +63,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var activeControls: LinearLayout
     private lateinit var startButton: Button
     private lateinit var testFloatingButton: Button
+    private lateinit var headerStatusText: TextView
 
-    // Views for tabs
+    // Tabs
     private lateinit var tabRecord: View
     private lateinit var tabRecordings: View
     private lateinit var tabSettings: View
@@ -96,11 +96,26 @@ class MainActivity : AppCompatActivity() {
     private var autoSaveEnabled = true
     private var floatingVisible = false
     private var floatingMenuOpen = false
+    private var mediaProjectionActive = false
 
-    // Media recording
-    private var mediaRecorder: MediaRecorder? = null
-    private var outputFile: File? = null
-    private var mediaProjectionLauncher: ActivityResultLauncher<Intent>? = null
+    // Media recording via service
+    private val mediaProjectionManager get() =
+        getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+    private var mediaProjectionResult: android.media.MediaProjection? = null
+    private val mediaProjectionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+                @Suppress("DEPRECATION")
+                mediaProjectionResult =
+                    mediaProjectionManager.getMediaProjection(result.resultCode, result.data!!)
+                mediaProjectionActive = true
+                startActualRecording()
+            } else {
+                isRecording = false
+                updateUI()
+                showToast("Izin perekaman layar ditolak")
+            }
+        }
 
     // Floating window
     private var floatingBubble: View? = null
@@ -117,6 +132,30 @@ class MainActivity : AppCompatActivity() {
     private var timerRunnable: Runnable? = null
     private var preferences: SharedPreferences? = null
 
+    // Service result receiver
+    private val serviceStoppedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent) {
+            val success = intent.getBooleanExtra("success", false)
+            val path = intent.getStringExtra(RecordingService.ACTION_RECORDING_PATH)
+            isRecording = false
+            isPaused = false
+            stopTimer()
+            updateUI()
+            hideFloatingBubble()
+            hideFloatingMenu()
+            if (success && !path.isNullOrBlank()) {
+                val file = File(path)
+                if (file.exists()) {
+                    showToast("Rekaman tersimpan: ${file.name}")
+                }
+                loadRecordingsList()
+                switchTab("recordings")
+            } else {
+                showToast("Rekaman gagal disimpan")
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -132,58 +171,45 @@ class MainActivity : AppCompatActivity() {
         updateUI()
         loadRecordingsList()
 
-        // Register activity result for media projection
-        mediaProjectionLauncher = registerForActivityResult(
-            ActivityResultContracts.StartActivityForResult()
-        ) { result ->
-            if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-                // Start actual recording with media projection
-                startActualRecording()
-            } else {
-                isRecording = false
-                updateUI()
-                showToast("Perekaman dibatalkan")
-            }
-        }
+        registerReceiver(
+            serviceStoppedReceiver,
+            IntentFilter(RecordingService.ACTION_STOPPED),
+            Context.RECEIVER_NOT_EXPORTED
+        )
 
-        // Request necessary permissions after UI is ready
         requestPermissionsIfNeeded()
     }
 
     private fun requestPermissionsIfNeeded() {
         val permissions = mutableListOf<String>()
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
             permissions.add(Manifest.permission.RECORD_AUDIO)
         }
 
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+                PackageManager.PERMISSION_GRANTED
             ) {
                 permissions.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             }
         }
 
-        // Check overlay permission first
+        if (permissions.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, permissions.toTypedArray(), REQ_PERMISSIONS)
+        }
+
+        // Overlay permission for floating bubble
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!Settings.canDrawOverlays(this)) {
                 val intent = Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:$packageName")
                 )
-                startActivityForResult(intent, 1002)
+                startActivityForResult(intent, REQ_OVERLAY)
             }
-        }
-
-        if (permissions.isNotEmpty()) {
-            ActivityCompat.requestPermissions(
-                this,
-                permissions.toTypedArray(),
-                REQ_PERMISSIONS
-            )
         }
     }
 
@@ -204,6 +230,7 @@ class MainActivity : AppCompatActivity() {
         activeControls = findViewById(R.id.active_record_controls)
         startButton = findViewById(R.id.btn_start_record)
         testFloatingButton = findViewById(R.id.btn_test_floating)
+        headerStatusText = findViewById(R.id.header_status_text)
 
         tabRecord = findViewById(R.id.tab_view_record)
         tabRecordings = findViewById(R.id.tab_view_recordings)
@@ -218,26 +245,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        // Navigation
         navRecord.setOnClickListener { switchTab("record") }
         navRecordings.setOnClickListener { switchTab("recordings") }
         navSettings.setOnClickListener { switchTab("settings") }
 
-        // Record buttons
         startButton.setOnClickListener { startRecording() }
         testFloatingButton.setOnClickListener { toggleFloatingButton() }
         findViewById<Button>(R.id.card_btn_pause).setOnClickListener { togglePause() }
         findViewById<Button>(R.id.card_btn_stop).setOnClickListener { stopRecording() }
         findViewById<Button>(R.id.btn_view_recordings).setOnClickListener { switchTab("recordings") }
 
-        // Floating menu listeners are set up in showFloatingMenu()
-
-        // Audio source
         findViewById<Button>(R.id.audio_btn_mic).setOnClickListener { selectAudioMode("mic") }
         findViewById<Button>(R.id.audio_btn_internal).setOnClickListener { selectAudioMode("internal") }
         findViewById<Button>(R.id.audio_btn_mute).setOnClickListener { selectAudioMode("mute") }
 
-        // Settings switches
         switchAutoSave.setOnCheckedChangeListener { _, checked ->
             autoSaveEnabled = checked
             saveSettings()
@@ -248,31 +269,25 @@ class MainActivity : AppCompatActivity() {
             updateFloatingBubbleVisibility()
         }
 
-        // Resolution buttons
         findViewById<Button>(R.id.res_btn_720p).setOnClickListener { setResolution("720p") }
         findViewById<Button>(R.id.res_btn_1080p).setOnClickListener { setResolution("1080p") }
         findViewById<Button>(R.id.res_btn_1440p).setOnClickListener { setResolution("1440p") }
 
-        // FPS buttons
         findViewById<Button>(R.id.fps_btn_30).setOnClickListener { setFps(30) }
         findViewById<Button>(R.id.fps_btn_60).setOnClickListener { setFps(60) }
 
-        // Orientation buttons
         findViewById<Button>(R.id.orient_btn_auto).setOnClickListener { setOrientation("Otomatis") }
         findViewById<Button>(R.id.orient_btn_portrait).setOnClickListener { setOrientation("Potret") }
         findViewById<Button>(R.id.orient_btn_landscape).setOnClickListener { setOrientation("Lanskap") }
 
-        // Countdown buttons
         findViewById<Button>(R.id.cd_btn_0).setOnClickListener { setCountdown(0) }
         findViewById<Button>(R.id.cd_btn_3).setOnClickListener { setCountdown(3) }
         findViewById<Button>(R.id.cd_btn_5).setOnClickListener { setCountdown(5) }
 
-        // Opacity buttons
         findViewById<Button>(R.id.op_btn_100).setOnClickListener { setIdleOpacity(1.0f) }
         findViewById<Button>(R.id.op_btn_75).setOnClickListener { setIdleOpacity(0.75f) }
         findViewById<Button>(R.id.op_btn_50).setOnClickListener { setIdleOpacity(0.5f) }
 
-        // Floating bubble touch handler
         setupFloatingTouch()
     }
 
@@ -313,7 +328,6 @@ class MainActivity : AppCompatActivity() {
         val mic = findViewById<Button>(R.id.audio_btn_mic)
         val internal = findViewById<Button>(R.id.audio_btn_internal)
         val mute = findViewById<Button>(R.id.audio_btn_mute)
-
         styleSegmentButton(mic, mode == "mic")
         styleSegmentButton(internal, mode == "internal")
         styleSegmentButton(mute, mode == "mute")
@@ -363,6 +377,15 @@ class MainActivity : AppCompatActivity() {
     private fun startRecording() {
         if (isRecording) return
 
+        // Overlay permission needed for floating bubble (optional)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !Settings.canDrawOverlays(this)) {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivityForResult(intent, REQ_OVERLAY)
+        }
+
         if (countdownSeconds > 0) {
             showCountdown(countdownSeconds)
         } else {
@@ -391,22 +414,50 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun doStartRecording() {
-        // Check permissions
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
             showToast("Izin mikrofon diperlukan")
             requestPermissionsIfNeeded()
             return
         }
 
-        // Request media projection permission (Android 10+)
-        // In a full implementation, use MediaProjectionManager.createScreenCaptureIntent()
-        // For now, start audio recording as fallback
+        // Launch MediaProjection permission dialog
+        val intent = mediaProjectionManager.createScreenCaptureIntent()
+        mediaProjectionLauncher.launch(intent)
+    }
+
+    private fun startActualRecording() {
+        val projection = mediaProjectionResult ?: return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            showToast("Izin mikrofon diperlukan")
+            requestPermissionsIfNeeded()
+            return
+        }
+
         try {
-            setupMediaRecorder()
-            mediaRecorder?.prepare()
-            mediaRecorder?.start()
+            val (width, height) = getResolutionSize(resolution)
+            val outDir = getRecordingsDir()
+
+            val serviceIntent = Intent(this, RecordingService::class.java).apply {
+                putExtra(RecordingService.EXTRA_MEDIA_PROJECTION, projection)
+                putExtra(RecordingService.EXTRA_WIDTH, width)
+                putExtra(RecordingService.EXTRA_HEIGHT, height)
+                putExtra(RecordingService.EXTRA_FPS, fps)
+                putExtra(
+                    RecordingService.EXTRA_AUDIO_SOURCE,
+                    if (audioMode == "mute") RecordingService.AUDIO_NONE else RecordingService.AUDIO_MIC
+                )
+                putExtra(RecordingService.EXTRA_OUTPUT_PATH, outDir.absolutePath)
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent)
+            } else {
+                startService(serviceIntent)
+            }
 
             isRecording = true
             isPaused = false
@@ -417,157 +468,94 @@ class MainActivity : AppCompatActivity() {
             updateUI()
             startTimer()
             showFloatingBubble()
-
-            showToast("Perekaman dimulai")
+            showToast("Perekaman layar dimulai")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start recording: ${e.message}", e)
             showToast("Gagal memulai perekaman: ${e.message}")
-            mediaRecorder?.reset()
-            mediaRecorder = null
-        }
-    }
-
-    private fun setupMediaRecorder() {
-        val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            File(
-                getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-                    ?: filesDir,
-                RECORDINGS_DIR
-            )
-        } else {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), RECORDINGS_DIR)
-        }
-        if (!dir.exists()) dir.mkdirs()
-        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        if (!dir.exists()) {
-            // Fallback to app internal files dir if external not writable
-            val fallbackDir = File(filesDir, RECORDINGS_DIR)
-            if (!fallbackDir.exists()) fallbackDir.mkdirs()
-            outputFile = File(fallbackDir, "cosmic_record_$timestamp.m4a")
-            Log.e(TAG, "Using internal fallback dir: $outputFile")
-        } else {
-            outputFile = File(dir, "cosmic_record_$timestamp.m4a")
-            Log.d(TAG, "Recording file: $outputFile")
-        }
-
-        mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            MediaRecorder(this)
-        } else {
-            @Suppress("DEPRECATION")
-            MediaRecorder()
-        }
-
-        mediaRecorder?.apply {
-            // Use microphone only (screen recording would require MediaProjection + VirtualDisplay,
-            // which needs a service - RecordingService - wired up for the foreground screen capture).
-            setAudioSource(MediaRecorder.AudioSource.MIC)
-
-            setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            setOutputFile(outputFile?.absolutePath)
-
-            setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-
-            setAudioSamplingRate(44100)
-            setAudioChannels(2)
-            setAudioEncodingBitRate(192000)
-
-            setMaxDuration(0)
-            setMaxFileSize(0)
-        }
-    }
-
-    private fun startActualRecording() {
-        // Called after media projection permission granted
-        doStartRecording()
-    }
-
-    private fun pauseRecording() {
-        if (!isRecording || isPaused) return
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                mediaRecorder?.pause()
-            }
-            isPaused = true
-            elapsedMs += System.currentTimeMillis() - lastResumeTime
+            mediaProjectionResult?.stop()
+            mediaProjectionResult = null
+            isRecording = false
             updateUI()
-            showToast("Perekaman dijeda")
-        } catch (e: Exception) {
-            Log.e(TAG, "Pause failed: ${e.message}")
-            showToast("Jeda tidak didukung perangkat ini")
         }
     }
 
-    private fun resumeRecording() {
-        if (!isRecording || !isPaused) return
-        try {
+    private fun getResolutionSize(res: String): Pair<Int, Int> {
+        return when (res) {
+            "720p" -> Pair(1280, 720)
+            "1440p" -> Pair(2560, 1440)
+            else -> Pair(1920, 1080)
+        }
+    }
+
+    private fun getRecordingsDir(): File {
+        val base = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir
+        } else {
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+        }
+        val dir = File(base, RECORDINGS_DIR)
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    private fun togglePause() {
+        if (isPaused) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                mediaRecorder?.resume()
+                startForegroundServicePauseResume(true)
             }
             isPaused = false
             lastResumeTime = System.currentTimeMillis()
             updateUI()
             showToast("Perekaman dilanjutkan")
-        } catch (e: Exception) {
-            Log.e(TAG, "Resume failed: ${e.message}")
-            showToast("Lanjutkan gagal")
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                startForegroundServicePauseResume(false)
+            }
+            isPaused = true
+            elapsedMs += System.currentTimeMillis() - lastResumeTime
+            updateUI()
+            showToast("Perekaman dijeda")
         }
     }
 
-    private fun togglePause() {
-        if (isPaused) resumeRecording() else pauseRecording()
+    private fun startForegroundServicePauseResume(resume: Boolean) {
+        try {
+            val intent = Intent(this, RecordingService::class.java).apply {
+                action = if (resume) "resume" else "pause"
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "pause/resume error: ${e.message}")
+        }
     }
 
     private fun stopRecording() {
         if (!isRecording) return
-
         try {
-            mediaRecorder?.stop()
+            val intent = Intent(this, RecordingService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            stopService(intent)
+            mediaProjectionResult?.stop()
+            mediaProjectionResult = null
         } catch (e: Exception) {
-            Log.e(TAG, "Stop failed: ${e.message}")
+            Log.e(TAG, "stop service error: ${e.message}")
         }
-        mediaRecorder?.reset()
-        mediaRecorder?.release()
-        mediaRecorder = null
-
         isRecording = false
         isPaused = false
         stopTimer()
         updateUI()
         hideFloatingBubble()
         hideFloatingMenu()
-
-        // Save recording to file - outputFile is already set in setupMediaRecorder
-        outputFile?.let { file ->
-            if (file.exists()) {
-                try {
-                    scanMediaFile(file)
-                    showToast("Video tersimpan: ${file.name}")
-                } catch (e: Exception) {
-                    Log.w(TAG, "scanMediaFile error (will save to app folder only): ${e.message}")
-                }
-            }
-        }
-
         loadRecordingsList()
         switchTab("recordings")
-    }
-
-    private fun scanMediaFile(file: File) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            try {
-                android.media.MediaScannerConnection.scanFile(
-                    this,
-                    arrayOf(file.absolutePath),
-                    arrayOf("audio/mp4"),
-                    null
-                )
-            } catch (e: Exception) {
-                Log.w(TAG, "MediaScannerConnection error: ${e.message}")
-            }
-        }
-        // On Android 10+, files are stored in app-specific external storage.
-        // No need to insert into MediaStore since loadRecordingsList() reads from same path.
-        // FileProvider is used for sharing.
     }
 
     private fun startTimer() {
@@ -579,10 +567,7 @@ class MainActivity : AppCompatActivity() {
                     elapsedMs = now - recordingStartTime
                 }
                 timerText.text = formatTime(elapsedMs)
-
-                // Update floating bubble timer
                 updateBubbleTimer()
-
                 handler.postDelayed(this, 250)
             }
         }
@@ -610,14 +595,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateUI() {
-        // Status
         statusLabel.text = when {
             isRecording && !isPaused -> "Merekam"
             isRecording && isPaused -> "Jeda"
             else -> "Siap Merekam"
         }
 
-        // Status dot color
         val dotColor = when {
             isRecording && !isPaused -> ContextCompat.getColor(this, R.color.recording_red)
             isRecording && isPaused -> ContextCompat.getColor(this, R.color.secondary_text)
@@ -625,43 +608,37 @@ class MainActivity : AppCompatActivity() {
         }
         statusDot.setBackgroundColor(dotColor)
 
-        // Buttons visibility
+        headerStatusText.text = when {
+            isRecording && !isPaused -> "Merekam"
+            isRecording && isPaused -> "Jeda"
+            else -> "Siap"
+        }
+
         startButton.visibility = if (isRecording) View.GONE else View.VISIBLE
         testFloatingButton.visibility = if (isRecording) View.GONE else View.VISIBLE
         activeControls.visibility = if (isRecording) View.VISIBLE else View.GONE
 
-        // Timer reset when stopped
         if (!isRecording) {
             timerText.text = "00:00:00"
         }
 
-        // Summary
         summaryQuality.text = "$resolution • $fps FPS"
         summaryCountdown.text = if (countdownSeconds == 0) "Tanpa Jeda" else "Jeda ${countdownSeconds}d"
     }
 
     private fun updateSettingsUI() {
         updateUI()
-
-        // Update resolution button styles
         styleSegmentButton(findViewById(R.id.res_btn_720p), resolution == "720p")
         styleSegmentButton(findViewById(R.id.res_btn_1080p), resolution == "1080p")
         styleSegmentButton(findViewById(R.id.res_btn_1440p), resolution == "1440p")
-
-        // Update FPS button styles
         styleSegmentButton(findViewById(R.id.fps_btn_30), fps == 30)
         styleSegmentButton(findViewById(R.id.fps_btn_60), fps == 60)
-
-        // Update orientation
         styleSegmentButton(findViewById(R.id.orient_btn_auto), orientation == "Otomatis")
         styleSegmentButton(findViewById(R.id.orient_btn_portrait), orientation == "Potret")
         styleSegmentButton(findViewById(R.id.orient_btn_landscape), orientation == "Lanskap")
-
-        // Update countdown
         styleSegmentButton(findViewById(R.id.cd_btn_0), countdownSeconds == 0)
         styleSegmentButton(findViewById(R.id.cd_btn_3), countdownSeconds == 3)
         styleSegmentButton(findViewById(R.id.cd_btn_5), countdownSeconds == 5)
-
         idleOpacityLabel.text = "${(idleOpacity * 100).toInt()}%"
     }
 
@@ -673,11 +650,7 @@ class MainActivity : AppCompatActivity() {
     private fun showFloatingBubble() {
         if (floatingBubble != null) return
 
-        floatingBubble = LayoutInflater.from(this).inflate(
-            R.layout.floating_bubble,
-            null,
-            false
-        )
+        floatingBubble = LayoutInflater.from(this).inflate(R.layout.floating_bubble, null, false)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -689,7 +662,7 @@ class MainActivity : AppCompatActivity() {
                 WindowManager.LayoutParams.TYPE_PHONE
             },
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         )
 
@@ -746,11 +719,9 @@ class MainActivity : AppCompatActivity() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - lastX
                     val dy = event.rawY - lastY
-
                     if (kotlin.math.abs(dx) > 5 || kotlin.math.abs(dy) > 5) {
                         isDragging = true
                     }
-
                     if (isDragging) {
                         val params = v.layoutParams as WindowManager.LayoutParams
                         params.x += dx.toInt()
@@ -788,7 +759,6 @@ class MainActivity : AppCompatActivity() {
             } else {
                 16
             }
-
             bubbleX = params.x
             bubbleY = params.y
             windowManager?.updateViewLayout(view, params)
@@ -798,18 +768,12 @@ class MainActivity : AppCompatActivity() {
     private fun showFloatingMenu() {
         if (floatingMenu != null) return
 
-        floatingMenu = LayoutInflater.from(this).inflate(
-            R.layout.floating_side_menu,
-            null,
-            false
-        )
+        floatingMenu = LayoutInflater.from(this).inflate(R.layout.floating_side_menu, null, false)
 
-        floatingMenu?.findViewById<Button>(R.id.floating_menu_pause_btn)?.setOnClickListener {
-            togglePause()
-        }
-        floatingMenu?.findViewById<Button>(R.id.floating_menu_stop_btn)?.setOnClickListener {
-            stopRecording()
-        }
+        floatingMenu?.findViewById<Button>(R.id.floating_menu_pause_btn)
+            ?.setOnClickListener { togglePause() }
+        floatingMenu?.findViewById<Button>(R.id.floating_menu_stop_btn)
+            ?.setOnClickListener { stopRecording() }
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -821,7 +785,7 @@ class MainActivity : AppCompatActivity() {
                 WindowManager.LayoutParams.TYPE_PHONE
             },
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         )
 
@@ -832,8 +796,6 @@ class MainActivity : AppCompatActivity() {
         try {
             windowManager?.addView(floatingMenu, params)
             floatingMenuOpen = true
-
-            // Auto hide after 5 seconds
             handler.postDelayed({ hideFloatingMenu() }, 5000)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to show floating menu: ${e.message}")
@@ -854,12 +816,12 @@ class MainActivity : AppCompatActivity() {
 
     // ===== STORAGE =====
     private fun loadRecordingsList() {
-        val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, RECORDINGS_DIR)
-        } else {
-            File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), RECORDINGS_DIR)
+        val dir = getRecordingsDir()
+        val files = dir.listFiles { file ->
+            file.extension.equals("mp4", true) ||
+                file.extension.equals("m4a", true) ||
+                file.extension.equals("aac", true)
         }
-        val files = dir.listFiles { file -> file.extension.equals("mp4", true) || file.extension.equals("m4a", true) || file.extension.equals("aac", true) }
             ?.sortedByDescending { it.lastModified() }
             ?: emptyList()
 
@@ -879,9 +841,7 @@ class MainActivity : AppCompatActivity() {
         for (file in files) {
             totalMb += file.length() / (1024.0 * 1024.0)
             val itemView = LayoutInflater.from(this).inflate(
-                R.layout.recording_item,
-                recordingsList,
-                false
+                R.layout.recording_item, recordingsList, false
             )
 
             itemView.findViewById<TextView>(R.id.item_name).text = file.name
@@ -911,16 +871,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun playVideo(file: File) {
         try {
-            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                androidx.core.content.FileProvider.getUriForFile(
-                    this,
-                    "${packageName}.fileprovider",
-                    file
-                )
-            } else {
-                Uri.fromFile(file)
-            }
             val intent = Intent(Intent.ACTION_VIEW).apply {
+                val uri = Uri.fromFile(file)
                 setDataAndType(uri, "video/mp4")
                 flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
             }
@@ -932,16 +884,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun shareVideo(file: File) {
         try {
-            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                androidx.core.content.FileProvider.getUriForFile(
-                    this,
-                    "${packageName}.fileprovider",
-                    file
-                )
-            } else {
-                Uri.fromFile(file)
-            }
-
+            val uri = Uri.fromFile(file)
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "video/mp4"
                 putExtra(Intent.EXTRA_STREAM, uri)
@@ -1001,7 +944,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ===== PERMISSIONS =====
-
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -1009,8 +951,19 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_PERMISSIONS) {
-            if (grantResults.isNotEmpty() && grantResults[0] != PackageManager.PERMISSION_GRANTED) {
+            if (grantResults.isNotEmpty() &&
+                grantResults[0] != PackageManager.PERMISSION_GRANTED
+            ) {
                 showToast("Izin diperlukan untuk merekam")
+            }
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_OVERLAY && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (Settings.canDrawOverlays(this)) {
+                showToast("Izin tampilan mengambang diberikan")
             }
         }
     }
@@ -1022,9 +975,13 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         stopTimer()
-        mediaRecorder?.release()
-        mediaRecorder = null
+        try {
+            unregisterReceiver(serviceStoppedReceiver)
+        } catch (e: Exception) {
+        }
         hideFloatingBubble()
         hideFloatingMenu()
+        mediaProjectionResult?.stop()
+        mediaProjectionResult = null
     }
 }

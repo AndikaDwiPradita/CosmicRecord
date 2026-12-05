@@ -37,4 +37,7 @@
     <string name="toast_recording_paused">Rekam Dijeda</string>
     <string name="toast_recording_resumed">Lanjutkan Rekam</string>
     <string name="toast_recording_error">Error: {error}</string>
+    <string name="floating_bubble_content_desc">Tombol Bulat Perekam Layar</string>
+    <string name="permission_overlay_needed">Izin tampilan di atas aplikasi diperlukan untuk tombol mengambang</string>
+    <string name="permission_audio_needed">Izin mikrofon diperlukan untuk perekaman</string>
 </resources>

@@ -1,19 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/floating_bubble_wrapper"
+    android:id="@+id/bubble_root"
     android:layout_width="56dp"
     android:layout_height="56dp"
     android:orientation="vertical"
     android:gravity="center"
-    android:background="@drawable/bg_floating_bubble">
+    android:background="@drawable/bg_floating_bubble"
+    android:elevation="8dp"
+    android:clickable="true"
+    android:focusable="true">
 
     <View
         android:id="@+id/bubble_rec_dot"
         android:layout_width="8dp"
         android:layout_height="8dp"
-        android:background="@drawable/bg_dot_white"
         android:layout_marginBottom="2dp"
-        android:visibility="gone" />
+        android:background="@drawable/bg_dot_white" />
 
     <TextView
         android:id="@+id/bubble_timer_text"
@@ -23,5 +25,7 @@
         android:textColor="@color/primary_text"
         android:textSize="11sp"
         android:textStyle="bold"
-        android:fontFamily="monospace" />
+        android:fontFamily="monospace"
+        android:includeFontPadding="false" />
+
 </LinearLayout>

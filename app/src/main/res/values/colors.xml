@@ -12,4 +12,5 @@
     <color name="accent_black">#000000</color>
     <color name="recording_red">#FF0000</color>
     <color name="transparent_black_95">#F2000000</color>
+    <color name="transparent_black_90">#E6000000</color>
 </resources>
