@@ -438,9 +438,17 @@ class MainActivity : AppCompatActivity() {
             File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), RECORDINGS_DIR)
         }
         if (!dir.exists()) dir.mkdirs()
-
         val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        outputFile = File(dir, "cosmic_record_$timestamp.mp4")
+        if (!dir.exists()) {
+            // Fallback to app internal files dir if external not writable
+            val fallbackDir = File(filesDir, RECORDINGS_DIR)
+            if (!fallbackDir.exists()) fallbackDir.mkdirs()
+            outputFile = File(fallbackDir, "cosmic_record_$timestamp.m4a")
+            Log.e(TAG, "Using internal fallback dir: $outputFile")
+        } else {
+            outputFile = File(dir, "cosmic_record_$timestamp.m4a")
+            Log.d(TAG, "Recording file: $outputFile")
+        }
 
         mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(this)
@@ -528,11 +536,15 @@ class MainActivity : AppCompatActivity() {
         hideFloatingBubble()
         hideFloatingMenu()
 
-        // Scan media file for gallery
+        // Save recording to file - outputFile is already set in setupMediaRecorder
         outputFile?.let { file ->
             if (file.exists()) {
-                scanMediaFile(file)
-                showToast("Video tersimpan: ${file.name}")
+                try {
+                    scanMediaFile(file)
+                    showToast("Video tersimpan: ${file.name}")
+                } catch (e: Exception) {
+                    Log.w(TAG, "scanMediaFile error (will save to app folder only): ${e.message}")
+                }
             }
         }
 
@@ -542,25 +554,20 @@ class MainActivity : AppCompatActivity() {
 
     private fun scanMediaFile(file: File) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            android.media.MediaScannerConnection.scanFile(
-                this,
-                arrayOf(file.absolutePath),
-                arrayOf("video/mp4"),
-                null
-            )
-        } else {
-            val values = android.content.ContentValues().apply {
-                put(MediaStore.Video.Media.DISPLAY_NAME, file.name)
-                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                put(MediaStore.Video.Media.RELATIVE_PATH, RECORDINGS_DIR)
-            }
-            val uri = contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-            if (uri != null) {
-                contentResolver.openOutputStream(uri)?.use { out ->
-                    file.inputStream().use { input -> input.copyTo(out) }
-                }
+            try {
+                android.media.MediaScannerConnection.scanFile(
+                    this,
+                    arrayOf(file.absolutePath),
+                    arrayOf("audio/mp4"),
+                    null
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "MediaScannerConnection error: ${e.message}")
             }
         }
+        // On Android 10+, files are stored in app-specific external storage.
+        // No need to insert into MediaStore since loadRecordingsList() reads from same path.
+        // FileProvider is used for sharing.
     }
 
     private fun startTimer() {

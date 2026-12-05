@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.MEDIA_PROJECTION_SERVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Android 6-9 (API 23-28) - Deprecated but needed for compatibility -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
