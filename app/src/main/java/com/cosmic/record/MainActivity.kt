@@ -10,7 +10,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
-import android.hardware.display.MediaProjectionManager
+import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -101,13 +101,13 @@ class MainActivity : AppCompatActivity() {
     // Media recording via service
     private val mediaProjectionManager get() =
         getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-    private var mediaProjectionResult: android.media.MediaProjection? = null
+    private var mediaProjectionResultCode: Int = Activity.RESULT_CANCELED
+    private var mediaProjectionResultData: Intent? = null
     private val mediaProjectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-                @Suppress("DEPRECATION")
-                mediaProjectionResult =
-                    mediaProjectionManager.getMediaProjection(result.resultCode, result.data!!)
+                mediaProjectionResultCode = result.resultCode
+                mediaProjectionResultData = result.data
                 mediaProjectionActive = true
                 startActualRecording()
             } else {
@@ -428,7 +428,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startActualRecording() {
-        val projection = mediaProjectionResult ?: return
+        if (mediaProjectionResultData == null || mediaProjectionResultCode != Activity.RESULT_OK) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED
         ) {
@@ -442,7 +442,8 @@ class MainActivity : AppCompatActivity() {
             val outDir = getRecordingsDir()
 
             val serviceIntent = Intent(this, RecordingService::class.java).apply {
-                putExtra(RecordingService.EXTRA_MEDIA_PROJECTION, projection)
+                putExtra(RecordingService.EXTRA_RESULT_CODE, mediaProjectionResultCode)
+                putExtra(RecordingService.EXTRA_RESULT_DATA, mediaProjectionResultData)
                 putExtra(RecordingService.EXTRA_WIDTH, width)
                 putExtra(RecordingService.EXTRA_HEIGHT, height)
                 putExtra(RecordingService.EXTRA_FPS, fps)
@@ -472,8 +473,6 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start recording: ${e.message}", e)
             showToast("Gagal memulai perekaman: ${e.message}")
-            mediaProjectionResult?.stop()
-            mediaProjectionResult = null
             isRecording = false
             updateUI()
         }
@@ -543,8 +542,6 @@ class MainActivity : AppCompatActivity() {
                 startService(intent)
             }
             stopService(intent)
-            mediaProjectionResult?.stop()
-            mediaProjectionResult = null
         } catch (e: Exception) {
             Log.e(TAG, "stop service error: ${e.message}")
         }
@@ -981,7 +978,5 @@ class MainActivity : AppCompatActivity() {
         }
         hideFloatingBubble()
         hideFloatingMenu()
-        mediaProjectionResult?.stop()
-        mediaProjectionResult = null
     }
 }

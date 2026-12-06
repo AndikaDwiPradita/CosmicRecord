@@ -5,20 +5,25 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.hardware.display.DisplayManager
-import android.media.MediaProjection
+import android.hardware.display.VirtualDisplay
 import android.media.MediaRecorder
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import java.io.File
 
 class RecordingService : Service() {
 
     private var mediaProjection: MediaProjection? = null
-    private var virtualDisplay: android.hardware.display.VirtualDisplay? = null
+    private var virtualDisplay: VirtualDisplay? = null
     private var mediaRecorder: MediaRecorder? = null
     private var outputFile: File? = null
     private var isPaused = false
@@ -30,7 +35,8 @@ class RecordingService : Service() {
         private const val NOTIFICATION_ID = 1001
         private const val REC_DIR = "Cosmic Record"
 
-        const val EXTRA_MEDIA_PROJECTION = "media_projection"
+        const val EXTRA_RESULT_CODE = "result_code"
+        const val EXTRA_RESULT_DATA = "result_data"
         const val EXTRA_WIDTH = "width"
         const val EXTRA_HEIGHT = "height"
         const val EXTRA_FPS = "fps"
@@ -51,9 +57,27 @@ class RecordingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent != null) {
-            val result = startRecordingFromIntent(intent)
-            if (!result) {
-                sendResult(false, "Gagal memulai layanan")
+            val action = intent.action
+            if (action == "pause") {
+                pause()
+                return START_STICKY
+            } else if (action == "resume") {
+                resume()
+                return START_STICKY
+            }
+
+            val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+            @Suppress("DEPRECATION")
+            val resultData = intent.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+
+            if (resultCode == Activity.RESULT_OK && resultData != null) {
+                val result = startRecording(resultCode, resultData, intent)
+                if (!result) {
+                    sendResult(false, "Gagal memulai layanan")
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
+            } else {
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -61,20 +85,27 @@ class RecordingService : Service() {
         return START_STICKY
     }
 
-    private fun startRecordingFromIntent(intent: Intent): Boolean {
+    private fun startRecording(resultCode: Int, resultData: Intent, intent: Intent): Boolean {
         try {
             val width = intent.getIntExtra(EXTRA_WIDTH, 1920)
             val height = intent.getIntExtra(EXTRA_HEIGHT, 1080)
             val fps = intent.getIntExtra(EXTRA_FPS, 60)
             val audioSource = intent.getIntExtra(EXTRA_AUDIO_SOURCE, AUDIO_MIC)
             val outputDir = intent.getStringExtra(EXTRA_OUTPUT_PATH)
-            @Suppress("DEPRECATION")
-            val projection = intent.getParcelableExtra<MediaProjection>(EXTRA_MEDIA_PROJECTION)
-            if (projection == null) {
-                Log.e(TAG, "MediaProjection is null")
-                return false
+
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
             }
-            mediaProjection = projection
+
+            val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+            mediaProjection = projectionManager.getMediaProjection(resultCode, resultData)
 
             var dir: File = File(outputDir ?: (getExternalFilesDir(null)?.absolutePath ?: filesDir.absolutePath))
             if (!dir.exists()) dir.mkdirs()
@@ -130,18 +161,17 @@ class RecordingService : Service() {
             isRecording = true
             isPaused = false
 
-            startForeground(NOTIFICATION_ID, buildNotification())
             Log.d(TAG, "Recording started: ${outputFile?.absolutePath}")
             return true
         } catch (e: Exception) {
-            Log.e(TAG, "startRecordingFromIntent failed", e)
+            Log.e(TAG, "startRecording failed", e)
             releaseAll()
             return false
         }
     }
 
     private fun createVirtualDisplay(width: Int, height: Int) {
-        val surface = mediaRecorder?.getSurface()
+        val surface = mediaRecorder?.surface
         if (surface == null) return
 
         @Suppress("DEPRECATION")
@@ -253,7 +283,7 @@ class RecordingService : Service() {
     private fun buildNotification(): Notification {
         val contentIntent = PendingIntent.getActivity(
             this, 0,
-            Intent(this, RecordingService::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
